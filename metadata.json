@@ -1,0 +1,6 @@
+{
+  "name": "eDNA Explorer",
+  "description": "AI-powered Environmental DNA taxonomy identification and biodiversity assessment platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
