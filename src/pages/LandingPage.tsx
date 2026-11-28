@@ -165,7 +165,9 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
     setTimeout(() => {
       const target = document.getElementById(sectionId);
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const headerOffset = sectionId === 'home' ? 0 : 64;
+        const targetTop = target.getBoundingClientRect().top + window.scrollY - headerOffset;
+        window.scrollTo({ top: Math.max(0, targetTop), behavior: 'auto' });
         window.history.replaceState(null, '', `#${sectionId}`);
       }
     }, 60);
