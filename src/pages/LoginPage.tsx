@@ -78,9 +78,9 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
         <div className="bg-white border border-slate-200 rounded-xl p-8">
           <div className="flex items-center gap-2.5 mb-2">
             <Dna className="w-6 h-6 text-[#115E3B]" />
-            <span className="font-display text-xl font-bold text-slate-900">
+            <h1 className="font-display text-xl font-bold text-slate-900">
               {resetMode ? 'Reset Password' : 'Researcher Sign In'}
-            </span>
+            </h1>
           </div>
           <p className="text-sm text-slate-600 mb-6">
             {resetMode

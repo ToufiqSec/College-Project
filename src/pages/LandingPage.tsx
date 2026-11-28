@@ -118,6 +118,19 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedName = contactName.trim();
+    const trimmedEmail = contactEmail.trim();
+    const trimmedInstitution = contactInstitution.trim();
+    const trimmedMessage = contactMessage.trim();
+
+    if (trimmedName.length < 2 || !trimmedEmail.includes('@') || trimmedMessage.length < 10) {
+      setContactStatus('error');
+      setContactFeedback(
+        'Please provide your name, a valid email address, and a message (at least 10 characters).'
+      );
+      return;
+    }
+
     setContactStatus('submitting');
     setContactFeedback('');
     try {
@@ -126,10 +139,10 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
         {
           method: 'POST',
           body: JSON.stringify({
-            name: contactName,
-            email: contactEmail,
-            institution: contactInstitution,
-            message: contactMessage,
+            name: trimmedName,
+            email: trimmedEmail,
+            institution: trimmedInstitution,
+            message: trimmedMessage,
           }),
         },
         false
@@ -144,6 +157,18 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       setContactStatus('error');
       setContactFeedback(err instanceof Error ? err.message : 'Unable to send message.');
     }
+  };
+
+  const handleMobileAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, sectionId: string) => {
+    e.preventDefault();
+    setMobileMenuOpen(false);
+    requestAnimationFrame(() => {
+      const target = document.getElementById(sectionId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.history.replaceState(null, '', `#${sectionId}`);
+      }
+    });
   };
 
   return (
@@ -216,6 +241,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav-drawer"
             className="md:hidden p-2 text-slate-700 hover:bg-slate-100 rounded-lg"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -224,21 +251,21 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
         {/* Mobile Nav Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3">
+          <div id="mobile-nav-drawer" className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3">
             <div className="flex flex-col space-y-2 text-sm font-medium text-slate-700">
-              <a href="#home" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
+              <a href="#home" onClick={(e) => handleMobileAnchorClick(e, 'home')} className="py-1.5">
                 Home
               </a>
-              <a href="#about" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
+              <a href="#about" onClick={(e) => handleMobileAnchorClick(e, 'about')} className="py-1.5">
                 About
               </a>
-              <a href="#features" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
+              <a href="#features" onClick={(e) => handleMobileAnchorClick(e, 'features')} className="py-1.5">
                 Features
               </a>
-              <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
+              <a href="#how-it-works" onClick={(e) => handleMobileAnchorClick(e, 'how-it-works')} className="py-1.5">
                 How It Works
               </a>
-              <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
+              <a href="#contact" onClick={(e) => handleMobileAnchorClick(e, 'contact')} className="py-1.5">
                 Contact
               </a>
             </div>
@@ -362,7 +389,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       </section>
 
       {/* Features Section */}
-      <section id="features" className="py-16 lg:py-24 bg-white border-b border-slate-200">
+      <section id="features" className="scroll-mt-16 py-16 lg:py-24 bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end mb-12">
             <div className="lg:col-span-7">
@@ -416,7 +443,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       </section>
 
       {/* How It Works Section */}
-      <section id="how-it-works" className="py-16 lg:py-24 bg-[#F7FAF8] border-b border-slate-200">
+      <section id="how-it-works" className="scroll-mt-16 py-16 lg:py-24 bg-[#F7FAF8] border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-12">
             <p className="text-xs font-medium text-[#115E3B] mb-2">Scientific Pipeline</p>
@@ -445,7 +472,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       </section>
 
       {/* About the Project */}
-      <section id="about" className="py-16 lg:py-24 bg-white border-b border-slate-200">
+      <section id="about" className="scroll-mt-16 py-16 lg:py-24 bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
             <div className="lg:col-span-6 flex flex-col justify-center">
@@ -506,7 +533,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       </section>
 
       {/* Contact Section */}
-      <section id="contact" className="py-16 lg:py-24 bg-[#F7FAF8] border-b border-slate-200">
+      <section id="contact" className="scroll-mt-16 py-16 lg:py-24 bg-[#F7FAF8] border-b border-slate-200">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10">
             <p className="text-xs font-medium text-[#115E3B] mb-2">Research Collaboration</p>

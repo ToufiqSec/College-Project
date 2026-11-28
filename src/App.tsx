@@ -45,8 +45,10 @@ function AppRouter() {
   useEffect(() => {
     if (!loading && isDashboardRoute && !firebaseUser) {
       navigate('/login');
+    } else if (!loading && firebaseUser && (pathname === '/login' || pathname === '/register')) {
+      navigate('/dashboard');
     }
-  }, [loading, isDashboardRoute, firebaseUser, navigate]);
+  }, [loading, isDashboardRoute, firebaseUser, pathname, navigate]);
 
   if (pathname === '/admin') {
     return <AdminDashboardPage onNavigate={navigate} />;
@@ -54,7 +56,6 @@ function AppRouter() {
 
   if (pathname === '/login') {
     if (!loading && firebaseUser) {
-      navigate('/dashboard');
       return null;
     }
     return <LoginPage onNavigate={navigate} />;
@@ -62,7 +63,6 @@ function AppRouter() {
 
   if (pathname === '/register') {
     if (!loading && firebaseUser) {
-      navigate('/dashboard');
       return null;
     }
     return <RegisterPage onNavigate={navigate} />;
