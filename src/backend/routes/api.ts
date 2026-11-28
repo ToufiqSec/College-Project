@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
+import os from 'os';
 import path from 'path';
 import express, { Response } from 'express';
 import multer from 'multer';
@@ -34,7 +35,9 @@ import {
   mirrorFileToSupabaseStorage,
 } from '../../integrations/supabase/client.ts';
 
-const STORAGE_ROOT = path.resolve(process.cwd(), 'storage');
+const STORAGE_ROOT = process.env.VERCEL
+  ? path.resolve(os.tmpdir(), 'edna-storage')
+  : path.resolve(process.cwd(), 'storage');
 const UPLOADS_DIR = path.resolve(STORAGE_ROOT, 'uploads');
 
 async function ensureUploadDir() {

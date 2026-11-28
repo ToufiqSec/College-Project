@@ -162,13 +162,13 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
   const handleMobileAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, sectionId: string) => {
     e.preventDefault();
     setMobileMenuOpen(false);
-    requestAnimationFrame(() => {
+    setTimeout(() => {
       const target = document.getElementById(sectionId);
       if (target) {
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         window.history.replaceState(null, '', `#${sectionId}`);
       }
-    });
+    }, 60);
   };
 
   return (
