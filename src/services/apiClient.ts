@@ -8,6 +8,8 @@ export async function getFreshAccessToken(): Promise<string> {
   return data.session.access_token;
 }
 
+export const getFreshIdToken = getFreshAccessToken;
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
