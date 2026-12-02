@@ -38,38 +38,38 @@ function resolveDashboardSection(pathname: string): DashboardSection {
 
 function AppRouter() {
   const { pathname, navigate } = useNavigation();
-  const { firebaseUser, loading } = useAuth();
+  const { user, loading } = useAuth();
 
   const isDashboardRoute = pathname === '/dashboard' || pathname.startsWith('/dashboard/');
 
   useEffect(() => {
-    if (!loading && isDashboardRoute && !firebaseUser) {
+    if (!loading && isDashboardRoute && !user) {
       navigate('/login');
-    } else if (!loading && firebaseUser && (pathname === '/login' || pathname === '/register')) {
+    } else if (!loading && user && (pathname === '/login' || pathname === '/register')) {
       navigate('/dashboard');
     }
-  }, [loading, isDashboardRoute, firebaseUser, pathname, navigate]);
+  }, [loading, isDashboardRoute, user, pathname, navigate]);
 
   if (pathname === '/admin') {
     return <AdminDashboardPage onNavigate={navigate} />;
   }
 
   if (pathname === '/login') {
-    if (!loading && firebaseUser) {
+    if (!loading && user) {
       return null;
     }
     return <LoginPage onNavigate={navigate} />;
   }
 
   if (pathname === '/register') {
-    if (!loading && firebaseUser) {
+    if (!loading && user) {
       return null;
     }
     return <RegisterPage onNavigate={navigate} />;
   }
 
   if (isDashboardRoute) {
-    if (loading || !firebaseUser) {
+    if (loading || !user) {
       return (
         <div className="min-h-screen bg-[#F7FAF8] flex items-center justify-center p-6">
           <div className="text-sm text-slate-600 font-mono">Loading researcher workspace...</div>

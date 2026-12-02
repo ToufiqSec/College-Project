@@ -106,7 +106,7 @@ const WORKFLOW_STEPS = [
 ];
 
 export function LandingPage({ onNavigate }: LandingPageProps) {
-  const { firebaseUser } = useAuth();
+  const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [contactName, setContactName] = useState('');
@@ -207,7 +207,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             <a href="#contact" className="hover:text-[#115E3B] transition-colors whitespace-nowrap shrink-0">
               Contact
             </a>
-            {!firebaseUser && (
+            {!user && (
               <button
                 type="button"
                 onClick={() => onNavigate('/login')}
@@ -220,7 +220,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
           {/* Zone 3: Single primary action */}
           <div className="hidden md:flex items-center shrink-0">
-            {firebaseUser ? (
+            {user ? (
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard')}
@@ -272,7 +272,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               </a>
             </div>
             <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
-              {firebaseUser ? (
+              {user ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -333,7 +333,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               <div className="flex flex-wrap items-center gap-4">
                 <button
                   type="button"
-                  onClick={() => onNavigate(firebaseUser ? '/dashboard/upload' : '/register')}
+                  onClick={() => onNavigate(user ? '/dashboard/upload' : '/register')}
                   className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#115E3B] rounded-lg hover:bg-[#0D4A2E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>Start Analysis</span>

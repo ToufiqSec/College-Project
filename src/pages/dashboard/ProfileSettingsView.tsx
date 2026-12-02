@@ -1,11 +1,39 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, Trash2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import {
-  getFirestoreUserSettings,
-  saveFirestoreUserSettings,
-} from '../../services/firestoreService';
 import { DnaMarker, ReferenceDatabaseName } from '../../types/edna';
+
+interface LocalUserSettings {
+  defaultMarker: DnaMarker;
+  defaultDatabase: ReferenceDatabaseName;
+  emailNotifications: boolean;
+  compactTables: boolean;
+}
+
+function loadUserSettings(uid: string): LocalUserSettings {
+  try {
+    const raw = localStorage.getItem(`edna_user_settings_${uid}`);
+    if (raw) {
+      return JSON.parse(raw) as LocalUserSettings;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return {
+    defaultMarker: 'COI',
+    defaultDatabase: 'BOLD Systems',
+    emailNotifications: true,
+    compactTables: false,
+  };
+}
+
+function saveUserSettings(uid: string, settings: LocalUserSettings) {
+  try {
+    localStorage.setItem(`edna_user_settings_${uid}`, JSON.stringify(settings));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 interface ProfileSettingsViewProps {
   onNavigate: (to: string) => void;
@@ -13,7 +41,7 @@ interface ProfileSettingsViewProps {
 
 export function ProfileSettingsView({ onNavigate }: ProfileSettingsViewProps) {
   const {
-    firebaseUser,
+    user,
     profile,
     updateResearcherProfile,
     changeUserPassword,
@@ -47,14 +75,13 @@ export function ProfileSettingsView({ onNavigate }: ProfileSettingsViewProps) {
   }, [profile]);
 
   useEffect(() => {
-    if (!firebaseUser) return;
-    void getFirestoreUserSettings(firebaseUser.uid).then((s) => {
-      setDefaultMarker(s.defaultMarker);
-      setDefaultDatabase(s.defaultDatabase);
-      setEmailNotifications(s.emailNotifications);
-      setCompactTables(s.compactTables);
-    });
-  }, [firebaseUser]);
+    if (!user) return;
+    const s = loadUserSettings(user.uid);
+    setDefaultMarker(s.defaultMarker);
+    setDefaultDatabase(s.defaultDatabase);
+    setEmailNotifications(s.emailNotifications);
+    setCompactTables(s.compactTables);
+  }, [user]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,8 +90,8 @@ export function ProfileSettingsView({ onNavigate }: ProfileSettingsViewProps) {
     setError(null);
     try {
       await updateResearcherProfile({ fullName, institution, researchField, country });
-      if (firebaseUser) {
-        await saveFirestoreUserSettings(firebaseUser.uid, {
+      if (user) {
+        saveUserSettings(user.uid, {
           defaultMarker,
           defaultDatabase,
           emailNotifications,
@@ -90,7 +117,7 @@ export function ProfileSettingsView({ onNavigate }: ProfileSettingsViewProps) {
     try {
       await changeUserPassword(newPassword);
       setNewPassword('');
-      setMessage('Password updated successfully via Firebase Authentication.');
+      setMessage('Password updated successfully via Supabase Authentication.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update password.');
     }
@@ -257,7 +284,7 @@ export function ProfileSettingsView({ onNavigate }: ProfileSettingsViewProps) {
         <h3 className="font-display text-base font-semibold text-rose-900">Delete Account</h3>
         <p className="text-xs text-slate-600">
           Permanently removes your researcher profile, uploaded DNA datasets, taxonomy results, and
-          generated reports from our databases and Firebase Authentication.
+          generated reports from our databases and Supabase Authentication.
         </p>
         {!confirmDelete ? (
           <button

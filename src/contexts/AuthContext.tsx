@@ -1,28 +1,15 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import {
-  browserLocalPersistence,
-  browserSessionPersistence,
-  createUserWithEmailAndPassword,
-  deleteUser,
-  onAuthStateChanged,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  setPersistence,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  updatePassword,
-  updateProfile,
-  User,
-} from 'firebase/auth';
-import { auth, googleAuthProvider } from '../integrations/firebase/client';
+import type { User } from '@supabase/supabase-js';
+import { supabase } from '../integrations/supabase/authClient';
 import { apiRequest } from '../services/apiClient';
-import {
-  deleteFirestoreUserDocs,
-  ensureFirestoreUserProfile,
-  updateFirestoreUserProfile,
-} from '../services/firestoreService';
 import { UserProfileRecord } from '../types/edna';
+
+export interface AuthUser {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  displayName: string | null;
+}
 
 interface RegisterPayload {
   fullName: string;
@@ -34,7 +21,7 @@ interface RegisterPayload {
 }
 
 interface AuthContextValue {
-  firebaseUser: User | null;
+  user: AuthUser | null;
   profile: UserProfileRecord | null;
   loading: boolean;
   authError: string | null;
@@ -58,58 +45,61 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function mapFirebaseError(err: unknown): string {
-  const code = (err as { code?: string })?.code || '';
-  if (code === 'auth/operation-not-allowed') {
-    return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication -> Sign-in method). You can use Google Sign-In immediately or enable Email/Password in Firebase Console.';
-  }
-  if (code === 'auth/email-already-in-use') {
-    return 'An account with this email address already exists.';
-  }
-  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+function toAuthUser(supaUser: User | null): AuthUser | null {
+  if (!supaUser) return null;
+  const metaName =
+    typeof supaUser.user_metadata?.full_name === 'string'
+      ? supaUser.user_metadata.full_name
+      : typeof supaUser.user_metadata?.name === 'string'
+        ? supaUser.user_metadata.name
+        : null;
+  return {
+    uid: supaUser.id,
+    email: supaUser.email ?? null,
+    emailVerified: Boolean(supaUser.email_confirmed_at),
+    displayName: metaName,
+  };
+}
+
+function mapSupabaseError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err || '');
+  const lower = message.toLowerCase();
+  if (lower.includes('invalid login credentials')) {
     return 'Invalid email address or password.';
   }
-  if (code === 'auth/weak-password') {
+  if (lower.includes('already registered') || lower.includes('already exists')) {
+    return 'An account with this email address already exists.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Please verify your email address before signing in. Check your inbox for the confirmation link.';
+  }
+  if (lower.includes('password should be at least')) {
     return 'Password should be at least 6 characters long.';
   }
-  if (code === 'auth/popup-closed-by-user') {
-    return 'Google Sign-In window was closed before completing authentication.';
+  if (lower.includes('provider is not enabled')) {
+    return 'Google Sign-In is not yet enabled in your Supabase project (Authentication -> Providers -> Google).';
   }
-  if (code === 'auth/requires-recent-login') {
-    return 'For security, please sign out and sign back in before completing this sensitive action.';
-  }
-  return err instanceof Error ? err.message : 'Authentication request failed.';
+  return message || 'Authentication request failed.';
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<UserProfileRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const syncProfileFromBackend = async (
-    user: User,
-    extra?: {
-      fullName?: string;
-      institution?: string;
-      researchField?: string;
-      country?: string;
-    }
-  ) => {
+  const syncProfileFromBackend = async (extra?: {
+    fullName?: string;
+    institution?: string;
+    researchField?: string;
+    country?: string;
+  }) => {
     try {
       const res = await apiRequest<{ profile: UserProfileRecord }>('/api/auth/sync-profile', {
         method: 'POST',
         body: JSON.stringify(extra || {}),
       });
       setProfile(res.profile);
-      await ensureFirestoreUserProfile({
-        uid: user.uid,
-        fullName: res.profile.fullName,
-        email: res.profile.email,
-        institution: res.profile.institution || undefined,
-        researchField: res.profile.researchField || undefined,
-        country: res.profile.country || undefined,
-      });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load profile.';
       setAuthError(message);
@@ -117,70 +107,101 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      if (user) {
-        await syncProfileFromBackend(user);
+    let active = true;
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) return;
+      const mapped = toAuthUser(data.session?.user ?? null);
+      setUser(mapped);
+      if (data.session?.access_token) {
+        await syncProfileFromBackend();
+      } else {
+        setProfile(null);
+      }
+      if (active) setLoading(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (!active) return;
+      const mapped = toAuthUser(session?.user ?? null);
+      setUser(mapped);
+      if (session?.access_token) {
+        await syncProfileFromBackend();
       } else {
         setProfile(null);
       }
       setLoading(false);
     });
-    return () => unsubscribe();
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   const clearAuthError = () => setAuthError(null);
 
-  const loginWithEmail = async (email: string, password: string, rememberMe: boolean) => {
+  const loginWithEmail = async (email: string, password: string, _rememberMe: boolean) => {
     setAuthError(null);
-    try {
-      await setPersistence(
-        auth,
-        rememberMe ? browserLocalPersistence : browserSessionPersistence
-      );
-      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      await syncProfileFromBackend(cred.user);
-    } catch (err) {
-      const msg = mapFirebaseError(err);
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) {
+      const msg = mapSupabaseError(error);
       setAuthError(msg);
       throw new Error(msg);
     }
+    setUser(toAuthUser(data.user));
+    await syncProfileFromBackend();
   };
 
   const registerWithEmail = async (payload: RegisterPayload) => {
     setAuthError(null);
-    try {
-      const cred = await createUserWithEmailAndPassword(
-        auth,
-        payload.email.trim(),
-        payload.password
-      );
-      await updateProfile(cred.user, { displayName: payload.fullName.trim() });
-      try {
-        await sendEmailVerification(cred.user);
-      } catch {
-        // Non-fatal if verification email rate-limited
-      }
-      await syncProfileFromBackend(cred.user, {
-        fullName: payload.fullName.trim(),
-        institution: payload.institution?.trim(),
-        researchField: payload.researchField?.trim(),
-        country: payload.country?.trim(),
-      });
-    } catch (err) {
-      const msg = mapFirebaseError(err);
+    const { data, error } = await supabase.auth.signUp({
+      email: payload.email.trim(),
+      password: payload.password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/login`,
+        data: {
+          full_name: payload.fullName.trim(),
+          institution: payload.institution?.trim() || '',
+          research_field: payload.researchField?.trim() || '',
+          country: payload.country?.trim() || '',
+        },
+      },
+    });
+    if (error) {
+      const msg = mapSupabaseError(error);
       setAuthError(msg);
       throw new Error(msg);
     }
+
+    if (!data.session) {
+      throw new Error(
+        'Account created! Please check your email inbox to confirm your address before signing in.'
+      );
+    }
+
+    setUser(toAuthUser(data.user));
+    await syncProfileFromBackend({
+      fullName: payload.fullName.trim(),
+      institution: payload.institution?.trim(),
+      researchField: payload.researchField?.trim(),
+      country: payload.country?.trim(),
+    });
   };
 
   const loginWithGoogle = async () => {
     setAuthError(null);
-    try {
-      const cred = await signInWithPopup(auth, googleAuthProvider);
-      await syncProfileFromBackend(cred.user);
-    } catch (err) {
-      const msg = mapFirebaseError(err);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/dashboard`,
+      },
+    });
+    if (error) {
+      const msg = mapSupabaseError(error);
       setAuthError(msg);
       throw new Error(msg);
     }
@@ -188,31 +209,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     setAuthError(null);
-    await signOut(auth);
+    await supabase.auth.signOut();
+    setUser(null);
     setProfile(null);
   };
 
   const sendResetEmail = async (email: string) => {
     setAuthError(null);
-    try {
-      await sendPasswordResetEmail(auth, email.trim());
-    } catch (err) {
-      const msg = mapFirebaseError(err);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/login`,
+    });
+    if (error) {
+      const msg = mapSupabaseError(error);
       setAuthError(msg);
       throw new Error(msg);
     }
   };
 
   const resendVerification = async () => {
-    if (!auth.currentUser) return;
-    await sendEmailVerification(auth.currentUser);
+    if (!user?.email) return;
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: user.email,
+    });
+    if (error) {
+      throw new Error(mapSupabaseError(error));
+    }
   };
 
   const refreshProfile = async () => {
-    if (!auth.currentUser) return;
-    await auth.currentUser.reload();
-    setFirebaseUser(auth.currentUser);
-    await syncProfileFromBackend(auth.currentUser);
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) return;
+    setUser(toAuthUser(data.user));
+    await syncProfileFromBackend();
   };
 
   const updateResearcherProfile = async (updates: {
@@ -226,38 +255,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify(updates),
     });
     setProfile(res.profile);
-    if (auth.currentUser) {
-      await updateProfile(auth.currentUser, { displayName: updates.fullName.trim() });
-      await updateFirestoreUserProfile(auth.currentUser.uid, updates);
-    }
+    await supabase.auth.updateUser({
+      data: {
+        full_name: updates.fullName.trim(),
+        institution: updates.institution?.trim() || '',
+        research_field: updates.researchField?.trim() || '',
+        country: updates.country?.trim() || '',
+      },
+    });
   };
 
   const changeUserPassword = async (newPassword: string) => {
-    if (!auth.currentUser) throw new Error('Not signed in.');
-    try {
-      await updatePassword(auth.currentUser, newPassword);
-    } catch (err) {
-      throw new Error(mapFirebaseError(err));
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      throw new Error(mapSupabaseError(error));
     }
   };
 
   const deleteAccount = async () => {
-    if (!auth.currentUser) throw new Error('Not signed in.');
-    const uid = auth.currentUser.uid;
     await apiRequest('/api/profile', { method: 'DELETE' });
-    await deleteFirestoreUserDocs(uid);
-    try {
-      await deleteUser(auth.currentUser);
-    } catch (err) {
-      throw new Error(mapFirebaseError(err));
-    }
+    await supabase.auth.signOut();
+    setUser(null);
     setProfile(null);
   };
 
   return (
     <AuthContext.Provider
       value={{
-        firebaseUser,
+        user,
         profile,
         loading,
         authError,
@@ -279,10 +304,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useAuth(): AuthContextValue {
+export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth must be used inside AuthProvider');
-  }
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }

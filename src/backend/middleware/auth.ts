@@ -1,11 +1,27 @@
 import { NextFunction, Request, Response } from 'express';
-import { DecodedIdToken } from 'firebase-admin/auth';
 import { eq } from 'drizzle-orm';
-import { adminAuth } from '../../integrations/firebase/admin.ts';
 import { db } from '../../db/index.ts';
 import { userProfiles } from '../../db/schema.ts';
 
 const BOOTSTRAPPED_ADMIN_EMAIL = 'toufiq2006ahmed@gmail.com';
+
+const SUPABASE_URL = (
+  process.env.SUPABASE_URL ||
+  process.env.VITE_SUPABASE_URL ||
+  'https://xyxzeeykjshxnosodurd.supabase.co'
+).replace(/\/+$/, '');
+
+const SUPABASE_ANON_KEY =
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  'sb_publishable_ZmQKhqqmGVCF9h8nV61wPg_WnVR5JWO';
+
+export interface VerifiedAuthUser {
+  uid: string;
+  email?: string;
+  email_verified: boolean;
+  name?: string;
+}
 
 export interface AuthUserProfile {
   id: number;
@@ -21,12 +37,47 @@ export interface AuthUserProfile {
 }
 
 export interface AuthRequest extends Request {
-  user?: DecodedIdToken;
+  user?: VerifiedAuthUser;
   profile?: AuthUserProfile;
 }
 
+async function verifySupabaseToken(token: string): Promise<VerifiedAuthUser> {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: SUPABASE_ANON_KEY,
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Supabase token verification failed (${res.status})`);
+  }
+
+  const data = (await res.json()) as {
+    id?: string;
+    email?: string;
+    email_confirmed_at?: string | null;
+    user_metadata?: {
+      full_name?: string;
+      name?: string;
+    };
+  };
+
+  if (!data?.id) {
+    throw new Error('Invalid Supabase user payload.');
+  }
+
+  return {
+    uid: data.id,
+    email: data.email,
+    email_verified: Boolean(data.email_confirmed_at),
+    name: data.user_metadata?.full_name || data.user_metadata?.name,
+  };
+}
+
 export async function syncOrFetchProfile(
-  decoded: DecodedIdToken,
+  decoded: VerifiedAuthUser,
   overrides?: {
     fullName?: string;
     institution?: string;
@@ -104,7 +155,7 @@ export const requireAuth = async (
   }
 
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
+    const decoded = await verifySupabaseToken(token);
     req.user = decoded;
 
     const profile = await syncOrFetchProfile(decoded);
@@ -117,7 +168,7 @@ export const requireAuth = async (
     req.profile = profile;
     next();
   } catch (err) {
-    console.error('Firebase token verification error:', err);
+    console.error('Supabase token verification error:', err);
     return res.status(401).json({ error: 'Invalid or expired authentication session.' });
   }
 };

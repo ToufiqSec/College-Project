@@ -38,7 +38,7 @@ type AdminTab =
   | 'audit';
 
 export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
-  const { firebaseUser, profile, loading, logout } = useAuth();
+  const { user, profile, loading, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [accessDenied, setAccessDenied] = useState(false);
 
@@ -104,7 +104,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
   useEffect(() => {
     if (loading) return;
-    if (!firebaseUser) {
+    if (!user) {
       setAccessDenied(true);
       setFetching(false);
       return;
@@ -115,16 +115,16 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
       return;
     }
     void loadAllAdminData();
-  }, [loading, firebaseUser, profile]);
+  }, [loading, user, profile]);
 
   // Redirect non-admins automatically after brief Access Denied display
   useEffect(() => {
     if (!accessDenied) return;
     const timer = setTimeout(() => {
-      onNavigate(firebaseUser ? '/dashboard' : '/login');
+      onNavigate(user ? '/dashboard' : '/login');
     }, 2600);
     return () => clearTimeout(timer);
-  }, [accessDenied, firebaseUser, onNavigate]);
+  }, [accessDenied, user, onNavigate]);
 
   if (loading || fetching) {
     return (
@@ -146,7 +146,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           </p>
           <button
             type="button"
-            onClick={() => onNavigate(firebaseUser ? '/dashboard' : '/login')}
+            onClick={() => onNavigate(user ? '/dashboard' : '/login')}
             className="px-5 py-2 text-sm font-semibold text-white bg-[#115E3B] rounded-lg hover:bg-[#0D4A2E] cursor-pointer"
           >
             Return Now

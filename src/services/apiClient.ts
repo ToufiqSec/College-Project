@@ -1,11 +1,11 @@
-import { auth } from '../integrations/firebase/client';
+import { supabase } from '../integrations/supabase/authClient';
 
-export async function getFreshIdToken(): Promise<string> {
-  const user = auth.currentUser;
-  if (!user) {
+export async function getFreshAccessToken(): Promise<string> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) {
     throw new Error('You must be signed in to perform this action.');
   }
-  return await user.getIdToken();
+  return data.session.access_token;
 }
 
 export async function apiRequest<T>(
@@ -15,7 +15,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const headers = new Headers(options.headers || {});
   if (authenticated) {
-    const token = await getFreshIdToken();
+    const token = await getFreshAccessToken();
     headers.set('Authorization', `Bearer ${token}`);
   }
   if (!(options.body instanceof FormData) && !headers.has('Content-Type')) {
@@ -44,7 +44,7 @@ export async function apiRequest<T>(
 }
 
 export async function downloadAuthenticatedBlob(path: string, filename: string): Promise<void> {
-  const token = await getFreshIdToken();
+  const token = await getFreshAccessToken();
   const res = await fetch(path, {
     headers: { Authorization: `Bearer ${token}` },
   });

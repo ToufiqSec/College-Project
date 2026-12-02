@@ -59,7 +59,7 @@ export function DashboardLayout({
   onNavigate,
   children,
 }: DashboardLayoutProps) {
-  const { firebaseUser, profile, logout, resendVerification, refreshProfile } = useAuth();
+  const { user, profile, logout, resendVerification, refreshProfile } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [verificationMsg, setVerificationMsg] = useState<string | null>(null);
 
@@ -200,10 +200,10 @@ export function DashboardLayout({
           </div>
         </header>
 
-        {firebaseUser && !firebaseUser.emailVerified && (
+        {user && !user.emailVerified && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
             <div>
-              Please verify your email address ({firebaseUser.email}) to unlock full cloud profile synchronization.
+              Please verify your email address ({user.email}) to unlock full cloud profile synchronization.
               {verificationMsg && <span className="ml-2 font-medium">{verificationMsg}</span>}
             </div>
             <div className="flex items-center gap-2">

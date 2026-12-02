@@ -84,7 +84,7 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
           </div>
           <p className="text-sm text-slate-600 mb-6">
             {resetMode
-              ? 'Enter your registered email address to receive a Firebase password reset link.'
+              ? 'Enter your registered email address to receive a Supabase password reset link.'
               : 'Access your environmental DNA datasets, taxonomic results, and biodiversity reports.'}
           </p>
 
