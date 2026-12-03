@@ -45,6 +45,14 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function getAuthRedirectOrigin(): string {
+  if (typeof window === 'undefined') return 'https://college-project-bice.vercel.app';
+  if (window.location.hostname.endsWith('.vercel.app')) {
+    return 'https://college-project-bice.vercel.app';
+  }
+  return window.location.origin;
+}
+
 function toAuthUser(supaUser: User | null): AuthUser | null {
   if (!supaUser) return null;
   const metaName =
@@ -162,7 +170,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: payload.email.trim(),
       password: payload.password,
       options: {
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: `${getAuthRedirectOrigin()}/login`,
         data: {
           full_name: payload.fullName.trim(),
           institution: payload.institution?.trim() || '',
@@ -197,7 +205,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/dashboard`,
+        redirectTo: `${getAuthRedirectOrigin()}/dashboard`,
       },
     });
     if (error) {
@@ -217,7 +225,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const sendResetEmail = async (email: string) => {
     setAuthError(null);
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${getAuthRedirectOrigin()}/login`,
     });
     if (error) {
       const msg = mapSupabaseError(error);
