@@ -34,8 +34,11 @@ export function exportTaxonomyToCsv(
   ];
 
   const escape = (val: unknown) => {
-    const str = String(val ?? '');
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    let str = String(val ?? '');
+    if (/^[=+\-@\t\r]/.test(str)) {
+      str = `'${str}`;
+    }
+    if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
       return `"${str.replace(/"/g, '""')}"`;
     }
     return str;
@@ -79,12 +82,12 @@ export function exportTaxonomyToCsv(
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function generateScientificPdfReport(params: {
   reportTitle: string;
-  dataset: DatasetRecord;
+  dataset: DatasetRecord | null | undefined;
   analysisJob: AnalysisJobRecord;
   biodiversity: BiodiversityMetricsRecord | null;
   taxonomy: TaxonomyResultRecord[];
@@ -146,9 +149,13 @@ export function generateScientificPdfReport(params: {
 
   // Section 1: Dataset & Sample Metadata
   writeHeading('1. Dataset & Sample Metadata');
-  writeBody(
-    `Dataset Name: ${dataset.datasetName}\nSample ID: ${dataset.sampleId} | Location: ${dataset.sampleLocation}\nEnvironmental Source: ${dataset.environmentalSource} | Sample Type: ${dataset.sampleType}\nCollection Date: ${dataset.collectionDate} | DNA Marker: ${dataset.dnaMarker} | File Format: ${dataset.fileFormat.toUpperCase()}`
-  );
+  if (dataset) {
+    writeBody(
+      `Dataset Name: ${dataset.datasetName}\nSample ID: ${dataset.sampleId} | Location: ${dataset.sampleLocation}\nEnvironmental Source: ${dataset.environmentalSource} | Sample Type: ${dataset.sampleType}\nCollection Date: ${dataset.collectionDate} | DNA Marker: ${dataset.dnaMarker} | File Format: ${dataset.fileFormat.toUpperCase()}`
+    );
+  } else {
+    writeBody(`Dataset metadata is unavailable for Analysis #${analysisJob.id}.`);
+  }
 
   // Section 2: Methodology & Reference Database
   writeHeading('2. Analysis Methodology & Reference Database');

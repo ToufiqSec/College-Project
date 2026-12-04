@@ -36,6 +36,7 @@ export function VisualisationsView({ onNavigate }: VisualisationsViewProps) {
   const [taxonomy, setTaxonomy] = useState<TaxonomyResultRecord[]>([]);
   const [metrics, setMetrics] = useState<BiodiversityMetricsRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const [datasetFilter, setDatasetFilter] = useState('ALL');
   const [sampleFilter, setSampleFilter] = useState('ALL');
@@ -46,6 +47,7 @@ export function VisualisationsView({ onNavigate }: VisualisationsViewProps) {
   useEffect(() => {
     const load = async () => {
       setLoading(true);
+      setError(null);
       try {
         const [dsRes, taxRes, bioRes] = await Promise.all([
           apiRequest<{ datasets: DatasetRecord[] }>('/api/datasets'),
@@ -58,6 +60,8 @@ export function VisualisationsView({ onNavigate }: VisualisationsViewProps) {
         setAnalyses(taxRes.analyses);
         setTaxonomy(taxRes.results);
         setMetrics(bioRes.metrics);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to load visualisations.');
       } finally {
         setLoading(false);
       }
@@ -77,7 +81,10 @@ export function VisualisationsView({ onNavigate }: VisualisationsViewProps) {
     });
   }, [analyses, datasets, datasetFilter, sampleFilter, locationFilter, dateFilter]);
 
-  const filteredAnalysisIds = new Set(filteredAnalyses.map((a) => a.id));
+  const filteredAnalysisIds = useMemo(
+    () => new Set(filteredAnalyses.map((a) => a.id)),
+    [filteredAnalyses]
+  );
 
   const filteredTaxonomy = useMemo(() => {
     return taxonomy.filter((t) => {
@@ -103,6 +110,14 @@ export function VisualisationsView({ onNavigate }: VisualisationsViewProps) {
 
   if (loading) {
     return <div className="h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />;
+  }
+
+  if (error) {
+    return (
+      <div className="p-4 text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-xl">
+        {error}
+      </div>
+    );
   }
 
   if (analyses.length === 0) {
@@ -220,7 +235,12 @@ export function VisualisationsView({ onNavigate }: VisualisationsViewProps) {
         </p>
 
         <div className="space-y-4">
-          {Array.from(tree.entries()).map(([kingdom, phyla]) => (
+          {tree.size === 0 ? (
+            <div className="py-8 text-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-lg">
+              No taxonomic records match the active filters.
+            </div>
+          ) : (
+            Array.from(tree.entries()).map(([kingdom, phyla]) => (
             <div key={kingdom} className="border border-slate-200 rounded-lg p-4 bg-[#F8FAF9]">
               <div className="text-xs font-semibold text-[#115E3B] mb-2">
                 Kingdom: {kingdom}
@@ -250,7 +270,8 @@ export function VisualisationsView({ onNavigate }: VisualisationsViewProps) {
                 ))}
               </div>
             </div>
-          ))}
+          ))
+          )}
         </div>
       </div>
 

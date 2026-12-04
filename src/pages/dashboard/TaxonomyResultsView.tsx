@@ -221,7 +221,14 @@ export function TaxonomyResultsView({ onNavigate }: TaxonomyResultsViewProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {paged.map((row) => (
+              {paged.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-8 px-4 text-center text-sm text-slate-500">
+                    No taxonomy records match the current search or filters.
+                  </td>
+                </tr>
+              ) : (
+                paged.map((row) => (
                 <tr key={row.id} className="hover:bg-slate-50/70">
                   <td className="py-3 px-4 font-mono text-xs text-slate-700">{row.sequenceId}</td>
                   <td className="py-3 px-4">
@@ -273,7 +280,8 @@ export function TaxonomyResultsView({ onNavigate }: TaxonomyResultsViewProps) {
                     </button>
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -281,8 +289,9 @@ export function TaxonomyResultsView({ onNavigate }: TaxonomyResultsViewProps) {
         {/* Pagination */}
         <div className="px-4 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
           <span className="font-mono tabular-nums">
-            Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filtered.length)} of{' '}
-            {filtered.length}
+            {filtered.length === 0
+              ? 'Showing 0 of 0'
+              : `Showing ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, filtered.length)} of ${filtered.length}`}
           </span>
           <div className="flex items-center gap-2">
             <button

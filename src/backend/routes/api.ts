@@ -225,6 +225,19 @@ apiRouter.delete('/profile', requireAuth, async (req: AuthRequest, res: Response
     }
 
     await db.delete(userProfiles).where(eq(userProfiles.firebaseUid, uid));
+
+    const supaUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
+    const supaServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    if (supaUrl && supaServiceKey) {
+      await fetch(`${supaUrl}/auth/v1/admin/users/${encodeURIComponent(uid)}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${supaServiceKey}`,
+          apikey: supaServiceKey,
+        },
+      }).catch(() => {});
+    }
+
     res.json({ ok: true });
   } catch (err) {
     console.error('Account deletion cleanup error:', err);
@@ -457,7 +470,11 @@ apiRouter.post(
           uploadStatus: 'Validated',
           isDemo: false,
         })
-        .returning();
+        .returning()
+        .catch(async (dbErr) => {
+          await fs.unlink(safePath).catch(() => {});
+          throw dbErr;
+        });
 
       const datasetRow = inserted[0];
 
@@ -764,115 +781,128 @@ apiRouter.post('/analyses/run', requireAuth, async (req: AuthRequest, res: Respo
       })
       .returning();
 
-    const taxRowsToInsert: Array<typeof taxonomyResults.$inferInsert> = [];
+    try {
+      const taxRowsToInsert: Array<typeof taxonomyResults.$inferInsert> = [];
 
-    // Limit live NCBI BLAST probes to first 3 sequences to respect NCBI rate guidelines
-    const maxLiveProbes = attemptLiveBlast && referenceDatabase.includes('NCBI') ? 3 : 0;
+      // Limit live NCBI BLAST probes to first 3 sequences to respect NCBI rate guidelines
+      const maxLiveProbes = attemptLiveBlast && referenceDatabase.includes('NCBI') ? 3 : 0;
 
-    for (let i = 0; i < sequences.length; i++) {
-      const seq = sequences[i];
-      const meta = (seq.qualityMetadata || {}) as {
-        readCount?: number;
-        sourceTaxonHint?: string;
-        sourceAccessionHint?: string;
-      };
-      const readCount = meta.readCount || 1;
+      for (let i = 0; i < sequences.length; i++) {
+        const seq = sequences[i];
+        const meta = (seq.qualityMetadata || {}) as {
+          readCount?: number;
+          sourceTaxonHint?: string;
+          sourceAccessionHint?: string;
+        };
+        const readCount = meta.readCount || 1;
 
-      if (i < maxLiveProbes) {
-        const hit = await queryNcbiBlastSingleSequence(seq.sequenceIdentifier, seq.sequenceData);
-        if (hit) {
-          const words = hit.title.split(/\s+/);
-          const inferredBinomial = words.length >= 2 ? `${words[0]} ${words[1]}` : hit.title;
-          const isSpecies = hit.identity >= 97 && hit.coverage >= 90;
-          taxRowsToInsert.push({
-            analysisId: job.id,
-            sequenceId: seq.sequenceIdentifier,
-            organismName: hit.title.slice(0, 160),
-            scientificName: inferredBinomial.slice(0, 160),
-            domain: 'NCBI Reference',
-            kingdom: 'See NCBI Record',
-            phylum: 'See NCBI Record',
-            className: 'See NCBI Record',
-            orderName: 'See NCBI Record',
-            family: 'See NCBI Record',
-            genus: words[0] || 'Unassigned',
-            species: isSpecies ? inferredBinomial : 'Uncertain (Genus-level or lower)',
-            taxonomicRank: isSpecies ? 'Species' : 'Genus',
-            sequenceIdentity: hit.identity,
-            queryCoverage: hit.coverage,
-            eValue: hit.eValue,
-            readCount,
-            confidenceStatus: isSpecies ? 'High Confidence' : 'Uncertain / Genus-Level',
-            referenceDatabase,
-            referenceAccession: hit.accession,
-            isDemo: false,
-          });
-          continue;
+        if (i < maxLiveProbes) {
+          const hit = await queryNcbiBlastSingleSequence(seq.sequenceIdentifier, seq.sequenceData);
+          if (hit) {
+            const words = hit.title.split(/\s+/);
+            const inferredBinomial = words.length >= 2 ? `${words[0]} ${words[1]}` : hit.title;
+            const isSpecies = hit.identity >= 97 && hit.coverage >= 90;
+            taxRowsToInsert.push({
+              analysisId: job.id,
+              sequenceId: seq.sequenceIdentifier,
+              organismName: hit.title.slice(0, 160),
+              scientificName: inferredBinomial.slice(0, 160),
+              domain: 'NCBI Reference',
+              kingdom: 'See NCBI Record',
+              phylum: 'See NCBI Record',
+              className: 'See NCBI Record',
+              orderName: 'See NCBI Record',
+              family: 'See NCBI Record',
+              genus: words[0] || 'Unassigned',
+              species: isSpecies ? inferredBinomial : 'Uncertain (Genus-level or lower)',
+              taxonomicRank: isSpecies ? 'Species' : 'Genus',
+              sequenceIdentity: hit.identity,
+              queryCoverage: hit.coverage,
+              eValue: hit.eValue,
+              readCount,
+              confidenceStatus: isSpecies ? 'High Confidence' : 'Uncertain / Genus-Level',
+              referenceDatabase,
+              referenceAccession: hit.accession,
+              isDemo: false,
+            });
+            continue;
+          }
         }
+
+        const pendingRow = buildPendingTaxonomyRow(
+          seq.sequenceIdentifier,
+          readCount,
+          referenceDatabase,
+          meta.sourceTaxonHint,
+          meta.sourceAccessionHint
+        );
+
+        taxRowsToInsert.push({
+          analysisId: job.id,
+          ...pendingRow,
+        });
       }
 
-      const pendingRow = buildPendingTaxonomyRow(
-        seq.sequenceIdentifier,
-        readCount,
-        referenceDatabase,
-        meta.sourceTaxonHint,
-        meta.sourceAccessionHint
+      await db.insert(taxonomyResults).values(taxRowsToInsert);
+
+      const bio = calculateBiodiversityIndices(
+        taxRowsToInsert.map((r) => ({
+          taxonKey:
+            r.confidenceStatus === 'Analysis Pending' ? 'Pending Reference Match' : r.scientificName,
+          readCount: r.readCount || 1,
+        }))
       );
 
-      taxRowsToInsert.push({
-        analysisId: job.id,
-        ...pendingRow,
+      const [bioRow] = await db
+        .insert(biodiversityMetrics)
+        .values({
+          analysisId: job.id,
+          sampleId: ds.sampleId,
+          speciesRichness: bio.speciesRichness,
+          shannonIndex: bio.shannonIndex,
+          simpsonIndex: bio.simpsonIndex,
+          pielouEvenness: bio.pielouEvenness,
+          totalSequences: sequences.length,
+          isDemo: ds.isDemo,
+        })
+        .returning();
+
+      const pendingCount = taxRowsToInsert.filter(
+        (r) => r.confidenceStatus === 'Analysis Pending'
+      ).length;
+
+      const summaryNote =
+        pendingCount === taxRowsToInsert.length
+          ? `Sequence QC completed on ${sequences.length} sequences. External ${referenceDatabase} alignment is currently Analysis Pending (no fabricated taxa generated).`
+          : `Completed alignment and QC for ${sequences.length} sequences (${sequences.length - pendingCount} resolved/user-annotated, ${pendingCount} pending external reference verification).`;
+
+      const [completedJob] = await db
+        .update(analysisJobs)
+        .set({
+          status: 'Completed',
+          aiSummary: summaryNote,
+          completedAt: new Date(),
+        })
+        .where(eq(analysisJobs.id, job.id))
+        .returning();
+
+      res.status(201).json({
+        analysisJob: completedJob,
+        taxonomyCount: taxRowsToInsert.length,
+        biodiversity: bioRow,
       });
+    } catch (jobErr) {
+      await db
+        .update(analysisJobs)
+        .set({
+          status: 'Failed',
+          errorMessage: jobErr instanceof Error ? jobErr.message.slice(0, 500) : 'Analysis failed.',
+          completedAt: new Date(),
+        })
+        .where(eq(analysisJobs.id, job.id))
+        .catch(() => {});
+      throw jobErr;
     }
-
-    await db.insert(taxonomyResults).values(taxRowsToInsert);
-
-    const bio = calculateBiodiversityIndices(
-      taxRowsToInsert.map((r) => ({
-        taxonKey:
-          r.confidenceStatus === 'Analysis Pending' ? 'Pending Reference Match' : r.scientificName,
-        readCount: r.readCount || 1,
-      }))
-    );
-
-    const [bioRow] = await db
-      .insert(biodiversityMetrics)
-      .values({
-        analysisId: job.id,
-        sampleId: ds.sampleId,
-        speciesRichness: bio.speciesRichness,
-        shannonIndex: bio.shannonIndex,
-        simpsonIndex: bio.simpsonIndex,
-        pielouEvenness: bio.pielouEvenness,
-        totalSequences: sequences.length,
-        isDemo: ds.isDemo,
-      })
-      .returning();
-
-    const pendingCount = taxRowsToInsert.filter(
-      (r) => r.confidenceStatus === 'Analysis Pending'
-    ).length;
-
-    const summaryNote =
-      pendingCount === taxRowsToInsert.length
-        ? `Sequence QC completed on ${sequences.length} sequences. External ${referenceDatabase} alignment is currently Analysis Pending (no fabricated taxa generated).`
-        : `Completed alignment and QC for ${sequences.length} sequences (${sequences.length - pendingCount} resolved/user-annotated, ${pendingCount} pending external reference verification).`;
-
-    const [completedJob] = await db
-      .update(analysisJobs)
-      .set({
-        status: 'Completed',
-        aiSummary: summaryNote,
-        completedAt: new Date(),
-      })
-      .where(eq(analysisJobs.id, job.id))
-      .returning();
-
-    res.status(201).json({
-      analysisJob: completedJob,
-      taxonomyCount: taxRowsToInsert.length,
-      biodiversity: bioRow,
-    });
   } catch (err) {
     console.error('Analysis run error:', err);
     res.status(500).json({ error: 'Analysis workflow encountered an error.' });

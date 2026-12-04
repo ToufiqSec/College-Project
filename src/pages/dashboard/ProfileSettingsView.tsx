@@ -62,6 +62,8 @@ export function ProfileSettingsView({ onNavigate }: ProfileSettingsViewProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [saving, setSaving] = useState(false);
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -114,22 +116,27 @@ export function ProfileSettingsView({ onNavigate }: ProfileSettingsViewProps) {
       setError('New password must be at least 6 characters.');
       return;
     }
+    setUpdatingPassword(true);
     try {
       await changeUserPassword(newPassword);
       setNewPassword('');
       setMessage('Password updated successfully via Supabase Authentication.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update password.');
+    } finally {
+      setUpdatingPassword(false);
     }
   };
 
   const handleDeleteAccount = async () => {
     setError(null);
+    setDeletingAccount(true);
     try {
       await deleteAccount();
       onNavigate('/');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete account.');
+      setDeletingAccount(false);
     }
   };
 
@@ -208,7 +215,7 @@ export function ProfileSettingsView({ onNavigate }: ProfileSettingsViewProps) {
 
         <div className="pt-4 border-t border-slate-200 space-y-4">
           <h3 className="font-display text-sm font-semibold text-slate-900">
-            Analysis Preferences (Stored in Cloud Firestore)
+            Analysis Preferences (Saved in Browser)
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -272,9 +279,10 @@ export function ProfileSettingsView({ onNavigate }: ProfileSettingsViewProps) {
           />
           <button
             type="submit"
-            className="px-4 py-2 text-sm font-medium text-slate-800 border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+            disabled={updatingPassword}
+            className="px-4 py-2 text-sm font-medium text-slate-800 border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
           >
-            Update Password
+            {updatingPassword ? 'Updating...' : 'Update Password'}
           </button>
         </div>
       </form>
@@ -299,10 +307,11 @@ export function ProfileSettingsView({ onNavigate }: ProfileSettingsViewProps) {
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
+              disabled={deletingAccount}
               onClick={handleDeleteAccount}
-              className="px-4 py-2 text-xs font-semibold text-white bg-rose-700 rounded-lg hover:bg-rose-800 cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-white bg-rose-700 rounded-lg hover:bg-rose-800 disabled:opacity-60 cursor-pointer"
             >
-              Confirm Permanent Deletion
+              {deletingAccount ? 'Deleting...' : 'Confirm Permanent Deletion'}
             </button>
             <button
               type="button"

@@ -1,18 +1,22 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileCode2, Loader2, Upload } from 'lucide-react';
-import { getFreshIdToken } from '../../services/apiClient';
+import { useAuth } from '../../contexts/AuthContext';
+import { apiRequest, getFreshIdToken } from '../../services/apiClient';
 import { DnaMarker, EnvironmentalSource } from '../../types/edna';
 
 interface UploadDatasetViewProps {
   onNavigate: (to: string) => void;
 }
 
-const ACCEPTED_EXTENSIONS = ['fasta', 'fa', 'fastq', 'fq', 'csv', 'tsv'];
+const DEFAULT_ACCEPTED_EXTENSIONS = ['fasta', 'fa', 'fastq', 'fq', 'csv', 'tsv'];
 
 export function UploadDatasetView({ onNavigate }: UploadDatasetViewProps) {
+  const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [maxFileSizeMb, setMaxFileSizeMb] = useState(25);
+  const [acceptedExtensions, setAcceptedExtensions] = useState<string[]>(DEFAULT_ACCEPTED_EXTENSIONS);
 
   const [datasetName, setDatasetName] = useState('');
   const [sampleId, setSampleId] = useState('');
@@ -36,20 +40,53 @@ export function UploadDatasetView({ onNavigate }: UploadDatasetViewProps) {
     meanGcContent: number;
   } | null>(null);
 
+  useEffect(() => {
+    void apiRequest<{ settings?: { maxFileSizeMb?: number; allowedFormats?: string } }>(
+      '/api/config/public',
+      {},
+      false
+    )
+      .then((res) => {
+        if (res.settings?.maxFileSizeMb) {
+          setMaxFileSizeMb(res.settings.maxFileSizeMb);
+        }
+        if (res.settings?.allowedFormats) {
+          const exts = res.settings.allowedFormats
+            .split(',')
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean);
+          if (exts.length > 0) setAcceptedExtensions(exts);
+        }
+      })
+      .catch(() => {});
+
+    if (user?.uid) {
+      try {
+        const raw = localStorage.getItem(`edna_user_settings_${user.uid}`);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { defaultMarker?: DnaMarker };
+          if (parsed.defaultMarker) setDnaMarker(parsed.defaultMarker);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [user?.uid]);
+
   const validateAndAddFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setError(null);
     const valid: File[] = [];
     for (const file of Array.from(files)) {
       const ext = file.name.split('.').pop()?.toLowerCase() || '';
-      if (!ACCEPTED_EXTENSIONS.includes(ext)) {
+      if (!acceptedExtensions.includes(ext)) {
         setError(
-          `File "${file.name}" has unsupported format ".${ext}". Allowed: .fasta, .fa, .fastq, .fq, .csv, .tsv.`
+          `File "${file.name}" has unsupported format ".${ext}". Allowed: ${acceptedExtensions.map((e) => `.${e}`).join(', ')}.`
         );
         return;
       }
-      if (file.size > 25 * 1024 * 1024) {
-        setError(`File "${file.name}" exceeds the 25 MB upload limit.`);
+      if (file.size > maxFileSizeMb * 1024 * 1024) {
+        setError(`File "${file.name}" exceeds the ${maxFileSizeMb} MB upload limit.`);
         return;
       }
       valid.push(file);
@@ -99,43 +136,48 @@ export function UploadDatasetView({ onNavigate }: UploadDatasetViewProps) {
         formData.append('dnaMarker', dnaMarker);
         formData.append('description', description);
 
-        const result = await new Promise<{
-          qcSummary: {
-            totalSequences: number;
-            qcPassedCount: number;
-            meanLength: number;
-            meanGcContent: number;
-          };
-        }>((resolve, reject) => {
-          const xhr = new XMLHttpRequest();
-          xhr.open('POST', '/api/datasets/upload');
-          xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-          xhr.upload.onprogress = (ev) => {
-            if (ev.lengthComputable) {
-              const pct = Math.round(((i + ev.loaded / ev.total) / selectedFiles.length) * 90);
-              setProgress(Math.max(10, pct));
-            }
-          };
-          xhr.onload = () => {
-            try {
-              const data = JSON.parse(xhr.responseText);
-              if (xhr.status >= 200 && xhr.status < 300) {
-                resolve(data);
-              } else {
-                reject(new Error(data.error || `Upload failed (${xhr.status})`));
+        try {
+          const result = await new Promise<{
+            qcSummary: {
+              totalSequences: number;
+              qcPassedCount: number;
+              meanLength: number;
+              meanGcContent: number;
+            };
+          }>((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/datasets/upload');
+            xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+            xhr.upload.onprogress = (ev) => {
+              if (ev.lengthComputable) {
+                const pct = Math.round(((i + ev.loaded / ev.total) / selectedFiles.length) * 90);
+                setProgress(Math.max(10, pct));
               }
-            } catch {
-              reject(new Error('Invalid server response during upload.'));
-            }
-          };
-          xhr.onerror = () => reject(new Error('Network error during dataset upload.'));
-          xhr.send(formData);
-        });
+            };
+            xhr.onload = () => {
+              try {
+                const data = JSON.parse(xhr.responseText);
+                if (xhr.status >= 200 && xhr.status < 300) {
+                  resolve(data);
+                } else {
+                  reject(new Error(data.error || `Upload failed (${xhr.status})`));
+                }
+              } catch {
+                reject(new Error('Invalid server response during upload.'));
+              }
+            };
+            xhr.onerror = () => reject(new Error('Network error during dataset upload.'));
+            xhr.send(formData);
+          });
 
-        totalSeqs += result.qcSummary.totalSequences;
-        passedSeqs += result.qcSummary.qcPassedCount;
-        lastMeanLen = result.qcSummary.meanLength;
-        lastGc = result.qcSummary.meanGcContent;
+          totalSeqs += result.qcSummary.totalSequences;
+          passedSeqs += result.qcSummary.qcPassedCount;
+          lastMeanLen = result.qcSummary.meanLength;
+          lastGc = result.qcSummary.meanGcContent;
+        } catch (fileErr) {
+          setSelectedFiles((prev) => prev.slice(i));
+          throw fileErr;
+        }
       }
 
       setProgress(100);
@@ -189,8 +231,11 @@ export function UploadDatasetView({ onNavigate }: UploadDatasetViewProps) {
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".fasta,.fa,.fastq,.fq,.csv,.tsv"
-              onChange={(e) => validateAndAddFiles(e.target.files)}
+              accept={acceptedExtensions.map((e) => `.${e}`).join(',')}
+              onChange={(e) => {
+                validateAndAddFiles(e.target.files);
+                e.target.value = '';
+              }}
               className="hidden"
             />
             <Upload className="w-8 h-8 text-[#115E3B] mx-auto mb-3" />
@@ -198,7 +243,7 @@ export function UploadDatasetView({ onNavigate }: UploadDatasetViewProps) {
               Drag and drop DNA sequence files here, or click to browse
             </div>
             <div className="text-xs text-slate-500 mt-1 font-mono">
-              Supported: .fasta, .fa, .fastq, .fq, .csv, .tsv · Multiple files supported · Max 25 MB
+              Supported: {acceptedExtensions.map((e) => `.${e}`).join(', ')} · Multiple files supported · Max {maxFileSizeMb} MB
             </div>
           </div>
 

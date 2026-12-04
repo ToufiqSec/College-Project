@@ -61,5 +61,5 @@ export async function downloadAuthenticatedBlob(path: string, filename: string):
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

@@ -180,10 +180,11 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
                 <BarChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                   <XAxis dataKey="sample" tick={{ fontSize: 11, fill: '#475569' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#475569' }} />
+                  <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#115E3B' }} />
+                  <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: '#059669' }} />
                   <Tooltip />
-                  <Bar dataKey="shannon" name="Shannon Index (H')" fill="#115E3B" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="richness" name="Species Richness (S)" fill="#34D399" radius={[4, 4, 0, 0]} />
+                  <Bar yAxisId="left" dataKey="shannon" name="Shannon Index (H')" fill="#115E3B" radius={[4, 4, 0, 0]} />
+                  <Bar yAxisId="right" dataKey="richness" name="Species Richness (S)" fill="#34D399" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

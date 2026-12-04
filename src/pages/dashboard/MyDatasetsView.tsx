@@ -35,11 +35,24 @@ export function MyDatasetsView({ onNavigate }: MyDatasetsViewProps) {
 
   const handleDelete = async (id: number) => {
     setBusyId(id);
+    setError(null);
     try {
       await apiRequest(`/api/datasets/${id}`, { method: 'DELETE' });
       setDatasets((prev) => prev.filter((d) => d.id !== id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete dataset.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDownload = async (ds: DatasetRecord) => {
+    setBusyId(ds.id);
+    setError(null);
+    try {
+      await downloadAuthenticatedBlob(`/api/datasets/${ds.id}/download`, ds.fileName);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to download dataset file.');
     } finally {
       setBusyId(null);
     }
@@ -180,7 +193,14 @@ export function MyDatasetsView({ onNavigate }: MyDatasetsViewProps) {
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => onNavigate('/dashboard/analysis')}
+                          onClick={() => {
+                            try {
+                              sessionStorage.setItem('edna_selected_dataset_id', String(ds.id));
+                            } catch {
+                              // Ignore storage errors
+                            }
+                            onNavigate('/dashboard/analysis');
+                          }}
                           title="Analyze dataset"
                           className="p-1.5 text-[#115E3B] hover:bg-[#EAF4EE] rounded-lg cursor-pointer"
                         >
@@ -188,14 +208,10 @@ export function MyDatasetsView({ onNavigate }: MyDatasetsViewProps) {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            void downloadAuthenticatedBlob(
-                              `/api/datasets/${ds.id}/download`,
-                              ds.fileName
-                            )
-                          }
+                          disabled={busyId === ds.id}
+                          onClick={() => void handleDownload(ds)}
                           title="Download original file"
-                          className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                          className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg disabled:opacity-50 cursor-pointer"
                         >
                           <Download className="w-4 h-4" />
                         </button>

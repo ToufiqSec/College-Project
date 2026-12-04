@@ -28,15 +28,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
-      let friendly = this.state.errorMessage;
-      try {
-        const parsed = JSON.parse(this.state.errorMessage);
-        if (parsed?.error && parsed?.operationType) {
-          friendly = `Data access error (${parsed.operationType} on ${parsed.path || 'resource'}): ${parsed.error}`;
-        }
-      } catch {
-        // Plain message
-      }
+      const friendly = this.state.errorMessage || 'An unexpected application error occurred.';
 
       return (
         <div className="min-h-screen bg-[#F8FAF9] flex items-center justify-center p-6">

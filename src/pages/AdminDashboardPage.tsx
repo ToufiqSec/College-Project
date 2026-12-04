@@ -191,6 +191,8 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   };
 
   const handleDeleteDataset = async (id: number) => {
+    setStatusMessage(null);
+    setErrorMessage(null);
     try {
       await apiRequest(`/api/admin/datasets/${id}`, { method: 'DELETE' });
       setDatasets((prev) => prev.filter((d) => d.id !== id));
@@ -203,6 +205,8 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   };
 
   const handleRetryAnalysis = async (id: number) => {
+    setStatusMessage(null);
+    setErrorMessage(null);
     try {
       const res = await apiRequest<{ analysis: AnalysisJobRecord }>(
         `/api/admin/analyses/${id}/retry`,
@@ -218,6 +222,8 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   };
 
   const handleUpdateDatabase = async (id: number, status: string, version: string) => {
+    setStatusMessage(null);
+    setErrorMessage(null);
     try {
       const res = await apiRequest<{ database: ReferenceDatabaseRecord }>(
         `/api/admin/databases/${id}`,
@@ -228,6 +234,8 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
       );
       setDatabases((prev) => prev.map((d) => (d.id === id ? res.database : d)));
       setStatusMessage(`Updated ${res.database.name} configuration.`);
+      const logsRes = await apiRequest<{ logs: AuditLogRecord[] }>('/api/admin/audit-logs');
+      setAuditLogs(logsRes.logs);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to update reference DB.');
     }
@@ -236,18 +244,24 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!settings) return;
+    setStatusMessage(null);
+    setErrorMessage(null);
+    const maxFileSizeMb = Math.min(500, Math.max(1, Number(settings.maxFileSizeMb) || 25));
+    const rateLimitPerMin = Math.min(1000, Math.max(5, Number(settings.rateLimitPerMin) || 60));
     try {
       const res = await apiRequest<{ settings: SystemSettingsRecord }>('/api/admin/settings', {
         method: 'PATCH',
         body: JSON.stringify({
-          maxFileSizeMb: settings.maxFileSizeMb,
+          maxFileSizeMb,
           allowedFormats: settings.allowedFormats,
-          rateLimitPerMin: settings.rateLimitPerMin,
+          rateLimitPerMin,
           maintenanceMode: settings.maintenanceMode,
         }),
       });
       setSettings(res.settings);
       setStatusMessage('System configuration saved.');
+      const logsRes = await apiRequest<{ logs: AuditLogRecord[] }>('/api/admin/audit-logs');
+      setAuditLogs(logsRes.logs);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to update settings.');
     }
@@ -591,8 +605,22 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   </select>
                 </div>
                 <p className="text-xs text-slate-600">{dbItem.description}</p>
-                <div className="text-xs font-mono text-slate-500">
-                  Markers: {dbItem.supportedMarkers} · Version: {dbItem.version}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-500">
+                  <span>Markers: {dbItem.supportedMarkers}</span>
+                  <label className="inline-flex items-center gap-1.5">
+                    <span>Version:</span>
+                    <input
+                      type="text"
+                      defaultValue={dbItem.version}
+                      onBlur={(e) => {
+                        const next = e.target.value.trim();
+                        if (next && next !== dbItem.version) {
+                          void handleUpdateDatabase(dbItem.id, dbItem.status, next);
+                        }
+                      }}
+                      className="w-28 px-2 py-0.5 text-xs border border-slate-300 rounded bg-white text-slate-800"
+                    />
+                  </label>
                 </div>
               </div>
             ))}
@@ -600,6 +628,11 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         )}
 
         {/* Tab F: System Settings */}
+        {activeTab === 'settings' && !settings && (
+          <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-600">
+            System settings are unavailable right now.
+          </div>
+        )}
         {activeTab === 'settings' && settings && (
           <form
             onSubmit={handleSaveSettings}
@@ -616,9 +649,12 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 type="number"
                 min={1}
                 max={500}
-                value={settings.maxFileSizeMb}
+                value={settings.maxFileSizeMb || ''}
                 onChange={(e) =>
-                  setSettings({ ...settings, maxFileSizeMb: Number(e.target.value) || 25 })
+                  setSettings({
+                    ...settings,
+                    maxFileSizeMb: e.target.value === '' ? 0 : Number(e.target.value),
+                  })
                 }
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
               />
@@ -642,9 +678,12 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 type="number"
                 min={5}
                 max={1000}
-                value={settings.rateLimitPerMin}
+                value={settings.rateLimitPerMin || ''}
                 onChange={(e) =>
-                  setSettings({ ...settings, rateLimitPerMin: Number(e.target.value) || 60 })
+                  setSettings({
+                    ...settings,
+                    rateLimitPerMin: e.target.value === '' ? 0 : Number(e.target.value),
+                  })
                 }
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
               />

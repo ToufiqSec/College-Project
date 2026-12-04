@@ -43,7 +43,7 @@ export function DnaAnalysisView({ onNavigate }: DnaAnalysisViewProps) {
   } | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
 
-  const loadData = async () => {
+  const loadData = async (preferredJobId?: number) => {
     setLoading(true);
     try {
       const [dsRes, anRes] = await Promise.all([
@@ -53,13 +53,24 @@ export function DnaAnalysisView({ onNavigate }: DnaAnalysisViewProps) {
       setDatasets(dsRes.datasets);
       setAnalyses(anRes.analyses);
       if (dsRes.datasets.length > 0 && !selectedDatasetId) {
-        const first = dsRes.datasets[0];
-        setSelectedDatasetId(String(first.id));
-        const rec = MARKER_RECOMMENDATIONS[first.dnaMarker]?.[0] || 'NCBI GenBank';
+        let preselectedId: string | null = null;
+        try {
+          preselectedId = sessionStorage.getItem('edna_selected_dataset_id');
+          if (preselectedId) sessionStorage.removeItem('edna_selected_dataset_id');
+        } catch {
+          // Ignore storage errors
+        }
+        const chosen =
+          (preselectedId && dsRes.datasets.find((d) => String(d.id) === preselectedId)) ||
+          dsRes.datasets[0];
+        setSelectedDatasetId(String(chosen.id));
+        const rec = MARKER_RECOMMENDATIONS[chosen.dnaMarker]?.[0] || 'NCBI GenBank';
         setReferenceDb(rec);
       }
-      if (anRes.analyses.length > 0 && !selectedJobId) {
-        void loadJobDetails(anRes.analyses[0].id);
+      const targetJobId =
+        preferredJobId ?? (anRes.analyses.length > 0 && !selectedJobId ? anRes.analyses[0].id : null);
+      if (targetJobId) {
+        await loadJobDetails(targetJobId);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load analysis workspace.');
@@ -118,8 +129,7 @@ export function DnaAnalysisView({ onNavigate }: DnaAnalysisViewProps) {
           attemptLiveBlast,
         }),
       });
-      await loadData();
-      await loadJobDetails(res.analysisJob.id);
+      await loadData(res.analysisJob.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Analysis workflow failed.');
     } finally {
@@ -232,8 +242,9 @@ export function DnaAnalysisView({ onNavigate }: DnaAnalysisViewProps) {
                     className="rounded border-slate-300 text-[#115E3B]"
                   />
                   <span>
-                    Attempt live NCBI BLAST (`blastn`) probe on representative sequences (adds ~4–9s
-                    network query; queued jobs remain marked Analysis Pending).
+                    Attempt live NCBI BLAST (<code className="font-mono">blastn</code>) probe on
+                    representative sequences (adds ~4–9s network query; queued jobs remain marked
+                    Analysis Pending).
                   </span>
                 </label>
               </div>
@@ -324,17 +335,45 @@ export function DnaAnalysisView({ onNavigate }: DnaAnalysisViewProps) {
                 {/* Status Pipeline Stepper */}
                 <div className="grid grid-cols-5 gap-2 pt-2">
                   {(['Uploaded', 'Validating', 'Processing', 'Matching', 'Completed'] as const).map(
-                    (stage) => (
-                      <div
-                        key={stage}
-                        className="p-2 rounded-lg border border-slate-200 bg-[#F7FAF8] text-center"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#115E3B] mx-auto mb-1" />
-                        <div className="text-[11px] font-medium text-slate-700">{stage}</div>
-                      </div>
-                    )
+                    (stage, idx) => {
+                      const stages = ['Uploaded', 'Validating', 'Processing', 'Matching', 'Completed'];
+                      const currentIdx = stages.indexOf(jobDetails.analysisJob.status);
+                      const isFailed = jobDetails.analysisJob.status === 'Failed';
+                      const isDone = !isFailed && (currentIdx >= idx || jobDetails.analysisJob.status === 'Completed');
+                      return (
+                        <div
+                          key={stage}
+                          className={`p-2 rounded-lg border text-center ${
+                            isFailed && idx === stages.length - 1
+                              ? 'border-rose-200 bg-rose-50'
+                              : isDone
+                                ? 'border-[#115E3B]/30 bg-[#F7FAF8]'
+                                : 'border-slate-200 bg-white opacity-60'
+                          }`}
+                        >
+                          {isFailed && idx === stages.length - 1 ? (
+                            <AlertCircle className="w-3.5 h-3.5 text-rose-600 mx-auto mb-1" />
+                          ) : (
+                            <CheckCircle2
+                              className={`w-3.5 h-3.5 mx-auto mb-1 ${
+                                isDone ? 'text-[#115E3B]' : 'text-slate-300'
+                              }`}
+                            />
+                          )}
+                          <div className="text-[11px] font-medium text-slate-700">
+                            {isFailed && idx === stages.length - 1 ? 'Failed' : stage}
+                          </div>
+                        </div>
+                      );
+                    }
                   )}
                 </div>
+
+                {jobDetails.analysisJob.errorMessage && (
+                  <div className="p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg">
+                    {jobDetails.analysisJob.errorMessage}
+                  </div>
+                )}
 
                 {jobDetails.analysisJob.aiSummary && (
                   <div className="p-4 bg-[#F7FAF8] border border-slate-200 rounded-lg">

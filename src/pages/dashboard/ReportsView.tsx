@@ -25,11 +25,13 @@ export function ReportsView({ onNavigate }: ReportsViewProps) {
   const [reportName, setReportName] = useState('');
   const [includeAi, setIncludeAi] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [busyReportId, setBusyReportId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
     setLoading(true);
+    setError(null);
     try {
       const [repRes, anRes] = await Promise.all([
         apiRequest<{ reports: ReportRecord[] }>('/api/reports'),
@@ -75,10 +77,12 @@ export function ReportsView({ onNavigate }: ReportsViewProps) {
   };
 
   const handleDownloadPdf = async (rep: ReportRecord) => {
+    setBusyReportId(rep.id);
+    setError(null);
     try {
       const details = await apiRequest<{
         analysisJob: AnalysisJobRecord;
-        dataset: DatasetRecord;
+        dataset: DatasetRecord | null;
         taxonomy: TaxonomyResultRecord[];
         biodiversity: BiodiversityMetricsRecord | null;
       }>(`/api/analyses/${rep.analysisId}/details`);
@@ -93,10 +97,14 @@ export function ReportsView({ onNavigate }: ReportsViewProps) {
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to export PDF report.');
+    } finally {
+      setBusyReportId(null);
     }
   };
 
   const handleDownloadCsv = async (rep: ReportRecord) => {
+    setBusyReportId(rep.id);
+    setError(null);
     try {
       const details = await apiRequest<{ taxonomy: TaxonomyResultRecord[] }>(
         `/api/analyses/${rep.analysisId}/details`
@@ -104,15 +112,21 @@ export function ReportsView({ onNavigate }: ReportsViewProps) {
       exportTaxonomyToCsv(details.taxonomy, `${rep.reportName.replace(/\s+/g, '_')}.csv`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to export CSV.');
+    } finally {
+      setBusyReportId(null);
     }
   };
 
   const handleDelete = async (id: number) => {
+    setBusyReportId(id);
+    setError(null);
     try {
       await apiRequest(`/api/reports/${id}`, { method: 'DELETE' });
       setReports((prev) => prev.filter((r) => r.id !== id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete report.');
+    } finally {
+      setBusyReportId(null);
     }
   };
 
@@ -132,14 +146,20 @@ export function ReportsView({ onNavigate }: ReportsViewProps) {
           and grounded Gemini AI ecological interpretation into downloadable PDF and CSV reports.
         </p>
 
-        {analyses.length === 0 ? (
+        {error && (
+          <div className="mb-4 p-3 text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg">
+            {error}
+          </div>
+        )}
+
+        {!error && analyses.length === 0 ? (
           <EmptySectionState
             title="No completed analyses to report"
             description="Run an analysis first to generate a structured biodiversity report."
             actionLabel="Go to DNA Analysis"
             onAction={() => onNavigate('/dashboard/analysis')}
           />
-        ) : (
+        ) : analyses.length > 0 ? (
           <form onSubmit={handleGenerate} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -201,13 +221,7 @@ export function ReportsView({ onNavigate }: ReportsViewProps) {
               </button>
             </div>
           </form>
-        )}
-
-        {error && (
-          <div className="mt-4 p-3 text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg">
-            {error}
-          </div>
-        )}
+        ) : null}
       </div>
 
       {/* Saved Reports List */}
@@ -250,24 +264,27 @@ export function ReportsView({ onNavigate }: ReportsViewProps) {
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
+                    disabled={busyReportId === rep.id}
                     onClick={() => void handleDownloadPdf(rep)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#115E3B] rounded-lg hover:bg-[#0D4A2E] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#115E3B] rounded-lg hover:bg-[#0D4A2E] disabled:opacity-50 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>PDF</span>
                   </button>
                   <button
                     type="button"
+                    disabled={busyReportId === rep.id}
                     onClick={() => void handleDownloadCsv(rep)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
                     <span>CSV</span>
                   </button>
                   <button
                     type="button"
+                    disabled={busyReportId === rep.id}
                     onClick={() => void handleDelete(rep.id)}
-                    className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                    className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg disabled:opacity-50 cursor-pointer"
                     title="Delete report"
                   >
                     <Trash2 className="w-4 h-4" />
