@@ -5,8 +5,10 @@ import {
   CheckCircle2,
   Database,
   Dna,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
+  Globe2,
   Menu,
   Microscope,
   ShieldCheck,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { useAuth } from '../contexts/AuthContext';
+import { GOVT_EDNA_PORTALS } from '../data/govtEdnaPortals';
 import { apiRequest } from '../services/apiClient';
 
 interface LandingPageProps {
@@ -204,6 +207,9 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             <a href="#how-it-works" className="hover:text-[#115E3B] transition-colors whitespace-nowrap shrink-0">
               How It Works
             </a>
+            <a href="#govt-data" className="hover:text-[#115E3B] transition-colors whitespace-nowrap shrink-0">
+              Govt Data
+            </a>
             <a href="#contact" className="hover:text-[#115E3B] transition-colors whitespace-nowrap shrink-0">
               Contact
             </a>
@@ -266,6 +272,9 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               </a>
               <a href="#how-it-works" onClick={(e) => handleMobileAnchorClick(e, 'how-it-works')} className="py-1.5">
                 How It Works
+              </a>
+              <a href="#govt-data" onClick={(e) => handleMobileAnchorClick(e, 'govt-data')} className="py-1.5">
+                Govt Data
               </a>
               <a href="#contact" onClick={(e) => handleMobileAnchorClick(e, 'contact')} className="py-1.5">
                 Contact
@@ -534,8 +543,56 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
         </div>
       </section>
 
+      {/* Government & Public eDNA Data Portals */}
+      <section id="govt-data" className="scroll-mt-16 py-16 lg:py-24 bg-[#F7FAF8] border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl mb-12">
+            <p className="text-xs font-medium text-[#115E3B] mb-2">
+              Official Repositories &amp; Open Government Data
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight mb-3">
+              Government &amp; Public eDNA Biodiversity Portals
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+              Verified national and intergovernmental portals supporting Indian marine and terrestrial
+              biodiversity inventories, Darwin Core eDNA standards, and open reference datasets.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {GOVT_EDNA_PORTALS.map((portal) => (
+              <a
+                key={portal.name}
+                href={portal.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between hover:border-[#115E3B]/50 transition-colors"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[#115E3B] bg-[#F2F8F4] px-2 py-0.5 rounded">
+                      <Globe2 className="w-3 h-3" />
+                      {portal.tag}
+                    </span>
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#115E3B] shrink-0" />
+                  </div>
+                  <h3 className="font-display text-sm font-bold text-slate-900 group-hover:text-[#115E3B] mb-1">
+                    {portal.name}
+                  </h3>
+                  <div className="text-[11px] font-medium text-slate-500 mb-2">{portal.agency}</div>
+                  <p className="text-xs text-slate-600 leading-relaxed">{portal.description}</p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-500">
+                  {portal.scope}
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Contact Section */}
-      <section id="contact" className="scroll-mt-16 py-16 lg:py-24 bg-[#F7FAF8] border-b border-slate-200">
+      <section id="contact" className="scroll-mt-16 py-16 lg:py-24 bg-white border-b border-slate-200">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10">
             <p className="text-xs font-medium text-[#115E3B] mb-2">Research Collaboration</p>

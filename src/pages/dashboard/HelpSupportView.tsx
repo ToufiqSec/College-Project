@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, ExternalLink, Globe2 } from 'lucide-react';
+import { GOVT_EDNA_PORTALS } from '../../data/govtEdnaPortals';
 
 const SAMPLE_FASTA = `>ESTUARY_SAMPLE_01
 CCTCTACCTAATCTTCGGTGCATGAGCTGGAATAGTAGGCACCGCCTTAAGCCTACTAATTCGAGCAGAATTAAGCCAACCCGGCGCCCTTTTGGGCGATGACCAGATTTACAATGTAATCGTTACTGCCCATGCCTTCGTAATAATTTTCTTTATAGTAATACCAATTATAATCGGAGGCTTCGGAAACTGA
@@ -83,6 +84,45 @@ export function HelpSupportView() {
         <pre className="p-4 bg-slate-900 text-emerald-100 rounded-lg text-xs font-mono overflow-x-auto">
           {SAMPLE_FASTA}
         </pre>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <div>
+          <h3 className="font-display text-base font-semibold text-slate-900">
+            Government &amp; Public eDNA Data Portals
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Official Indian and global biodiversity agencies providing reference records, eDNA
+            protocols, and Darwin Core occurrence datasets.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {GOVT_EDNA_PORTALS.map((portal) => (
+            <a
+              key={portal.name}
+              href={portal.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group p-4 bg-[#F8FAF9] border border-slate-200 rounded-lg hover:border-[#115E3B]/50 transition-colors flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[#115E3B]">
+                    <Globe2 className="w-3 h-3" />
+                    {portal.tag}
+                  </span>
+                  <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#115E3B]" />
+                </div>
+                <div className="text-sm font-semibold text-slate-900 group-hover:text-[#115E3B]">
+                  {portal.name}
+                </div>
+                <div className="text-[11px] text-slate-500 mb-1.5">{portal.agency}</div>
+                <p className="text-xs text-slate-600 leading-relaxed">{portal.description}</p>
+              </div>
+              <div className="mt-2.5 text-[11px] font-mono text-slate-500">{portal.scope}</div>
+            </a>
+          ))}
+        </div>
       </div>
     </div>
   );
