@@ -8,7 +8,17 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ArrowRight, FlaskConical, Loader2 } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  Database,
+  Dna,
+  FileText,
+  FlaskConical,
+  Loader2,
+  Microscope,
+} from 'lucide-react';
+import { AnimatedCounter } from '../../components/MotionPrimitives';
 import { apiRequest } from '../../services/apiClient';
 import { DashboardOverviewResponse } from '../../types/edna';
 
@@ -114,34 +124,49 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
 
       {/* Overview KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="text-xs text-slate-500">Total Uploaded Datasets</div>
-          <div className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
-            {data.stats.totalDatasets}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-[#115E3B]/40 transition-colors">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Uploaded Datasets</span>
+            <Database className="w-4 h-4 text-[#115E3B]" />
+          </div>
+          <div className="mt-2 font-mono text-2xl font-bold text-[#0B1F3A]">
+            <AnimatedCounter value={data.stats.totalDatasets} />
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="text-xs text-slate-500">Completed Analyses</div>
-          <div className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
-            {data.stats.completedAnalyses}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-[#115E3B]/40 transition-colors">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Completed Analyses</span>
+            <Dna className="w-4 h-4 text-[#0D9488]" />
+          </div>
+          <div className="mt-2 font-mono text-2xl font-bold text-[#0B1F3A]">
+            <AnimatedCounter value={data.stats.completedAnalyses} />
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="text-xs text-slate-500">Identified Taxa</div>
-          <div className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
-            {data.stats.identifiedTaxa}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-[#115E3B]/40 transition-colors">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Identified Taxa</span>
+            <Microscope className="w-4 h-4 text-[#115E3B]" />
+          </div>
+          <div className="mt-2 font-mono text-2xl font-bold text-[#0B1F3A]">
+            <AnimatedCounter value={data.stats.identifiedTaxa} />
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="text-xs text-slate-500">Biodiversity Reports</div>
-          <div className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
-            {data.stats.biodiversityReports}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-[#115E3B]/40 transition-colors">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Biodiversity Reports</span>
+            <FileText className="w-4 h-4 text-[#0D9488]" />
+          </div>
+          <div className="mt-2 font-mono text-2xl font-bold text-[#0B1F3A]">
+            <AnimatedCounter value={data.stats.biodiversityReports} />
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="text-xs text-slate-500">Recent Activities</div>
-          <div className="mt-2 font-mono text-2xl font-bold text-[#115E3B] tabular-nums">
-            {data.recentAnalyses.length + data.recentDatasets.length}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-[#115E3B]/40 transition-colors">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Recent Activities</span>
+            <Activity className="w-4 h-4 text-[#115E3B]" />
+          </div>
+          <div className="mt-2 font-mono text-2xl font-bold text-[#115E3B]">
+            <AnimatedCounter value={data.recentAnalyses.length + data.recentDatasets.length} />
           </div>
         </div>
       </div>

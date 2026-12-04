@@ -4,12 +4,20 @@
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-navy-950: #061326;
+  --color-navy-900: #0B1F3A;
+  --color-navy-800: #132D52;
+  --color-emerald-800: #115E3B;
+  --color-emerald-900: #0D4A2E;
+  --color-teal-600: #0D9488;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    color: #0f172a;
+    background-color: #ffffff;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -19,6 +27,23 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  :focus-visible {
+    outline: 2px solid #0D9488;
+    outline-offset: 2px;
+  }
+}
+
+.glass-surface {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.sci-grid-bg {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(17, 94, 59, 0.08) 1px, transparent 0);
+  background-size: 24px 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {

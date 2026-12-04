@@ -80,19 +80,22 @@ export function DashboardLayout({
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200">
-      <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 shrink-0">
+    <div className="flex flex-col h-full bg-[#0B1F3A] text-slate-200 border-r border-slate-800">
+      <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800/80 shrink-0">
         <button
           type="button"
           onClick={() => onNavigate('/')}
-          className="font-display text-lg font-bold tracking-tight text-[#115E3B] whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-white whitespace-nowrap cursor-pointer"
         >
-          eDNA Explorer
+          <span className="w-7 h-7 rounded-lg bg-[#115E3B] text-white inline-flex items-center justify-center">
+            <Dna className="w-4 h-4" />
+          </span>
+          <span>eDNA Explorer</span>
         </button>
         <button
           type="button"
           onClick={() => setDrawerOpen(false)}
-          className="lg:hidden p-1.5 text-slate-500 hover:bg-slate-100 rounded-lg"
+          className="lg:hidden p-1.5 text-slate-400 hover:bg-slate-800 rounded-lg"
           aria-label="Close menu"
         >
           <X className="w-5 h-5" />
@@ -113,35 +116,44 @@ export function DashboardLayout({
               }}
               className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors text-left cursor-pointer ${
                 isActive
-                  ? 'bg-[#EAF4EE] text-[#115E3B]'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-[#115E3B] text-white shadow-xs'
+                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#115E3B]' : 'text-slate-400'}`} />
+              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-200' : 'text-slate-400'}`} />
               <span className="truncate">{item.label}</span>
             </button>
           );
         })}
       </nav>
 
-      <div className="p-3 border-t border-slate-200 space-y-2 shrink-0">
-        <div className="px-3 py-2 bg-[#F7FAF8] rounded-lg border border-slate-200/80">
-          <div className="text-xs font-semibold text-slate-900 truncate">
+      <div className="p-3 border-t border-slate-800/80 space-y-2 shrink-0">
+        <div className="px-3 py-2.5 bg-white/5 rounded-lg border border-white/10">
+          <div className="text-xs font-semibold text-white truncate">
             {profile?.fullName || user?.displayName || 'Researcher'}
           </div>
-          <div className="text-xs text-slate-500 truncate">
+          <div className="text-xs text-slate-400 truncate">
             {profile?.email || user?.email}
           </div>
           {profile?.institution && (
-            <div className="text-[11px] text-slate-500 truncate mt-0.5">
+            <div className="text-[11px] text-emerald-300/90 truncate mt-0.5">
               {profile.institution}
             </div>
           )}
         </div>
+        {profile?.role === 'ADMIN' && (
+          <button
+            type="button"
+            onClick={() => onNavigate('/admin')}
+            className="w-full flex items-center justify-center px-3 py-1.5 text-xs font-semibold text-emerald-200 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg transition-colors cursor-pointer"
+          >
+            Admin Console
+          </button>
+        )}
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-300 hover:text-rose-300 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4 shrink-0" />
           <span>Logout</span>

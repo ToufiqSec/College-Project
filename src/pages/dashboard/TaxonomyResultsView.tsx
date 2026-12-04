@@ -393,6 +393,41 @@ export function TaxonomyResultsView({ onNavigate }: TaxonomyResultsViewProps) {
               Accession: <span className="font-mono">{selectedRow.referenceAccession}</span> ·
               Status: <span className="font-semibold">{selectedRow.confidenceStatus}</span>
             </div>
+
+            {selectedRow.scientificName &&
+              !selectedRow.scientificName.toLowerCase().includes('pending') && (
+                <div className="pt-2 border-t border-slate-100">
+                  <div className="text-xs font-medium text-slate-500 mb-2">
+                    External Taxonomic &amp; Occurrence Lookups
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={`https://www.gbif.org/species/search?q=${encodeURIComponent(selectedRow.scientificName)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 text-xs font-medium text-[#0B1F3A] bg-slate-100 hover:bg-[#EAF4EE] hover:text-[#115E3B] rounded-lg transition-colors"
+                    >
+                      Search GBIF ↗
+                    </a>
+                    <a
+                      href={`https://obis.org/search/?q=${encodeURIComponent(selectedRow.scientificName)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 text-xs font-medium text-[#0B1F3A] bg-slate-100 hover:bg-[#EAF4EE] hover:text-[#115E3B] rounded-lg transition-colors"
+                    >
+                      Search OBIS ↗
+                    </a>
+                    <a
+                      href={`https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?name=${encodeURIComponent(selectedRow.scientificName)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 text-xs font-medium text-[#0B1F3A] bg-slate-100 hover:bg-[#EAF4EE] hover:text-[#115E3B] rounded-lg transition-colors"
+                    >
+                      NCBI Taxonomy ↗
+                    </a>
+                  </div>
+                </div>
+              )}
           </div>
         </div>
       )}

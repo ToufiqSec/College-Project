@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect } from 'react';
+import { MotionConfig } from 'motion/react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useNavigation } from './hooks/useNavigation';
@@ -101,9 +102,11 @@ function AppRouter() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <AppRouter />
-      </AuthProvider>
+      <MotionConfig reducedMotion="user">
+        <AuthProvider>
+          <AppRouter />
+        </AuthProvider>
+      </MotionConfig>
     </ErrorBoundary>
   );
 }

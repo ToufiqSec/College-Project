@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   CheckCircle2,
+  ChevronDown,
   Database,
   Dna,
   ExternalLink,
@@ -11,10 +13,14 @@ import {
   Globe2,
   Menu,
   Microscope,
+  Search,
   ShieldCheck,
+  Sparkles,
   Upload,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { AnimatedCounter, Reveal } from '../components/MotionPrimitives';
 import { ResilientImage } from '../components/ResilientImage';
 import { useAuth } from '../contexts/AuthContext';
 import { GOVT_EDNA_PORTALS } from '../data/govtEdnaPortals';
@@ -84,7 +90,7 @@ const WORKFLOW_STEPS = [
   },
   {
     step: '03',
-    title: 'Match sequences with reference databases',
+    title: 'Match with reference databases',
     detail:
       'Route queries strictly to marker-compatible repositories such as BOLD Systems for COI, SILVA for 16S/18S, UNITE for ITS, or NCBI BLAST.',
   },
@@ -108,9 +114,44 @@ const WORKFLOW_STEPS = [
   },
 ];
 
+const MARKER_QUICK_INFO = [
+  {
+    code: 'COI',
+    target: 'Metazoa & Fauna',
+    databases: 'BOLD Systems · NCBI BLAST',
+    section: 'features',
+  },
+  {
+    code: '16S rRNA',
+    target: 'Bacteria & Archaea',
+    databases: 'SILVA · NCBI GenBank',
+    section: 'features',
+  },
+  {
+    code: '18S rRNA',
+    target: 'Eukaryotic Plankton & Protists',
+    databases: 'SILVA · NCBI GenBank',
+    section: 'features',
+  },
+  {
+    code: 'ITS',
+    target: 'Fungi & Terrestrial Plants',
+    databases: 'UNITE · NCBI GenBank',
+    section: 'features',
+  },
+];
+
+type PortalCategory = 'ALL' | 'INDIA' | 'GLOBAL' | 'US_FEDERAL';
+
 export function LandingPage({ onNavigate }: LandingPageProps) {
   const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [exploreDropdownOpen, setExploreDropdownOpen] = useState(false);
+
+  const [heroSearch, setHeroSearch] = useState('');
+  const [portalFilter, setPortalFilter] = useState<PortalCategory>('ALL');
+  const [portalQuery, setPortalQuery] = useState('');
+  const [refDbCount, setRefDbCount] = useState<number>(5);
 
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -118,6 +159,66 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
   const [contactMessage, setContactMessage] = useState('');
   const [contactStatus, setContactStatus] = useState<'idle' | 'submitting' | 'sent' | 'error'>('idle');
   const [contactFeedback, setContactFeedback] = useState('');
+
+  useEffect(() => {
+    void apiRequest<{ referenceDatabases?: unknown[] }>('/api/config/public', {}, false)
+      .then((res) => {
+        if (Array.isArray(res.referenceDatabases) && res.referenceDatabases.length > 0) {
+          setRefDbCount(res.referenceDatabases.length);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const heroSuggestions = useMemo(() => {
+    const q = heroSearch.trim().toLowerCase();
+    if (!q) return [];
+    const portalMatches = GOVT_EDNA_PORTALS.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.agency.toLowerCase().includes(q) ||
+        p.scope.toLowerCase().includes(q)
+    ).map((p) => ({
+      title: p.name,
+      subtitle: `${p.agency} · ${p.scope}`,
+      badge: p.tag,
+      href: p.url,
+      external: true as const,
+    }));
+
+    const markerMatches = MARKER_QUICK_INFO.filter(
+      (m) =>
+        m.code.toLowerCase().includes(q) ||
+        m.target.toLowerCase().includes(q) ||
+        m.databases.toLowerCase().includes(q)
+    ).map((m) => ({
+      title: `${m.code} Marker — ${m.target}`,
+      subtitle: `Routed to ${m.databases}`,
+      badge: 'DNA Marker',
+      href: `#${m.section}`,
+      external: false as const,
+    }));
+
+    return [...portalMatches, ...markerMatches].slice(0, 5);
+  }, [heroSearch]);
+
+  const filteredPortals = useMemo(() => {
+    const q = portalQuery.trim().toLowerCase();
+    return GOVT_EDNA_PORTALS.filter((p) => {
+      const catMatch =
+        portalFilter === 'ALL' ||
+        (portalFilter === 'INDIA' && (p.tag === 'Govt. of India' || p.tag === 'India Portal' || p.tag === 'MoEFCC')) ||
+        (portalFilter === 'GLOBAL' && (p.tag === 'Intergovernmental' || p.tag === 'Global Open Data')) ||
+        (portalFilter === 'US_FEDERAL' && p.tag === 'US Federal');
+      const textMatch =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.agency.toLowerCase().includes(q) ||
+        p.scope.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q);
+      return catMatch && textMatch;
+    });
+  }, [portalFilter, portalQuery]);
 
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,51 +263,105 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
     }
   };
 
+  const scrollToSection = (sectionId: string) => {
+    const target = document.getElementById(sectionId);
+    if (target) {
+      const headerOffset = sectionId === 'home' ? 0 : 64;
+      const targetTop = target.getBoundingClientRect().top + window.scrollY - headerOffset;
+      window.scrollTo({ top: Math.max(0, targetTop), behavior: 'auto' });
+      window.history.replaceState(null, '', `#${sectionId}`);
+    }
+  };
+
   const handleMobileAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, sectionId: string) => {
     e.preventDefault();
     setMobileMenuOpen(false);
-    setTimeout(() => {
-      const target = document.getElementById(sectionId);
-      if (target) {
-        const headerOffset = sectionId === 'home' ? 0 : 64;
-        const targetTop = target.getBoundingClientRect().top + window.scrollY - headerOffset;
-        window.scrollTo({ top: Math.max(0, targetTop), behavior: 'auto' });
-        window.history.replaceState(null, '', `#${sectionId}`);
-      }
-    }, 60);
+    setTimeout(() => scrollToSection(sectionId), 60);
   };
 
   return (
     <div id="home" className="min-h-screen bg-white text-slate-900">
-      {/* Top Bar Contract: 3 clean zones separated by gap-8 */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-line Wordmark */}
+      {/* Glassmorphic Scientific Header */}
+      <header className="sticky top-0 z-40 glass-surface border-b border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+          {/* Brand Wordmark */}
           <a
             href="#home"
             onClick={(e) => {
               e.preventDefault();
               onNavigate('/');
             }}
-            className="font-display text-lg font-bold tracking-tight text-[#115E3B] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[#0B1F3A] whitespace-nowrap shrink-0"
           >
-            eDNA Explorer
+            <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#0B1F3A] to-[#115E3B] text-white inline-flex items-center justify-center shadow-sm">
+              <Dna className="w-4 h-4" />
+            </span>
+            <span>eDNA Explorer</span>
           </a>
 
-          {/* Zone 2: Clean single-line navigation links */}
+          {/* Primary Navigation */}
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
             <a href="#home" className="hover:text-[#115E3B] transition-colors whitespace-nowrap shrink-0">
               Home
             </a>
-            <a href="#about" className="hover:text-[#115E3B] transition-colors whitespace-nowrap shrink-0">
-              About
-            </a>
-            <a href="#features" className="hover:text-[#115E3B] transition-colors whitespace-nowrap shrink-0">
-              Features
-            </a>
-            <a href="#how-it-works" className="hover:text-[#115E3B] transition-colors whitespace-nowrap shrink-0">
-              How It Works
-            </a>
+
+            <div
+              className="relative"
+              onMouseEnter={() => setExploreDropdownOpen(true)}
+              onMouseLeave={() => setExploreDropdownOpen(false)}
+            >
+              <button
+                type="button"
+                aria-expanded={exploreDropdownOpen}
+                onClick={() => setExploreDropdownOpen((v) => !v)}
+                className="inline-flex items-center gap-1 hover:text-[#115E3B] transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
+              >
+                <span>Platform</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                    exploreDropdownOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              <AnimatePresence>
+                {exploreDropdownOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    transition={{ duration: 0.16 }}
+                    className="absolute left-0 top-full w-60 bg-white border border-slate-200 rounded-xl shadow-lg p-2 space-y-0.5"
+                  >
+                    <a
+                      href="#features"
+                      onClick={() => setExploreDropdownOpen(false)}
+                      className="block px-3 py-2 rounded-lg hover:bg-[#F2F8F4] text-slate-800"
+                    >
+                      <div className="text-xs font-semibold">Capabilities &amp; Workflow</div>
+                      <div className="text-[11px] text-slate-500">QC, taxonomy, diversity &amp; AI</div>
+                    </a>
+                    <a
+                      href="#how-it-works"
+                      onClick={() => setExploreDropdownOpen(false)}
+                      className="block px-3 py-2 rounded-lg hover:bg-[#F2F8F4] text-slate-800"
+                    >
+                      <div className="text-xs font-semibold">Scientific Pipeline</div>
+                      <div className="text-[11px] text-slate-500">6-stage sequence methodology</div>
+                    </a>
+                    <a
+                      href="#about"
+                      onClick={() => setExploreDropdownOpen(false)}
+                      className="block px-3 py-2 rounded-lg hover:bg-[#F2F8F4] text-slate-800"
+                    >
+                      <div className="text-xs font-semibold">About Problem 25042</div>
+                      <div className="text-[11px] text-slate-500">Integrity &amp; research mission</div>
+                    </a>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             <a href="#govt-data" className="hover:text-[#115E3B] transition-colors whitespace-nowrap shrink-0">
               Govt Data
             </a>
@@ -224,13 +379,13 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             )}
           </nav>
 
-          {/* Zone 3: Single primary action */}
+          {/* Primary CTA */}
           <div className="hidden md:flex items-center shrink-0">
             {user ? (
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard')}
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#115E3B] rounded-lg hover:bg-[#0D4A2E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-[#0B1F3A] to-[#115E3B] rounded-lg hover:opacity-95 transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
               >
                 Open Dashboard
               </button>
@@ -238,7 +393,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/register')}
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#115E3B] rounded-lg hover:bg-[#0D4A2E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-[#0B1F3A] to-[#115E3B] rounded-lg hover:opacity-95 transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
               >
                 Create Account
               </button>
@@ -322,43 +477,112 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       </header>
 
       {/* Hero Section */}
-      <section className="bg-gradient-to-b from-[#F4F9F6] via-white to-white border-b border-slate-200">
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#EEF6F2] via-[#F8FBFA] to-white border-b border-slate-200 sci-grid-bg">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-6 flex flex-col justify-center">
-              <p className="text-xs font-medium text-[#115E3B] tracking-wide mb-3">
-                Environmental Genomics · Taxonomy · Biodiversity Analytics
-              </p>
+              <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-white border border-[#115E3B]/20 text-xs font-medium text-[#115E3B] shadow-xs mb-4">
+                <Sparkles className="w-3.5 h-3.5 text-[#0D9488]" />
+                <span>Environmental Genomics · Taxonomy · Biodiversity Analytics</span>
+              </div>
               <h1
-                className="font-display font-bold text-slate-900 tracking-tight leading-[1.1] mb-5"
+                className="font-display font-bold text-[#0B1F3A] tracking-tight leading-[1.08] mb-5"
                 style={{ fontSize: 'clamp(2.25rem, 4vw, 3.5rem)', textWrap: 'balance' }}
               >
                 Discover Biodiversity Through Environmental DNA
               </h1>
-              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mb-8">
-                Transform environmental DNA datasets into meaningful biodiversity insights using
-                advanced taxonomy identification and AI-assisted scientific analysis.
+              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mb-6">
+                Transform environmental DNA datasets into verifiable biodiversity insights using
+                marker-aware taxonomy identification, alpha-diversity indices, and grounded AI
+                scientific synthesis.
               </p>
-              <div className="flex flex-wrap items-center gap-4">
+
+              {/* Prominent Quick Search Interface */}
+              <div className="relative max-w-xl mb-6">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={heroSearch}
+                    onChange={(e) => setHeroSearch(e.target.value)}
+                    aria-label="Search DNA markers, reference databases, or government eDNA portals"
+                    placeholder="Search markers (COI, 16S, ITS) or govt portals (CMLRE, ZSI, OBIS)..."
+                    className="w-full pl-10 pr-4 py-3 text-sm bg-white border border-slate-300 rounded-xl shadow-xs focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25 focus:border-[#115E3B]"
+                  />
+                </div>
+                {heroSuggestions.length > 0 && (
+                  <div className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100 overflow-hidden">
+                    {heroSuggestions.map((item) =>
+                      item.external ? (
+                        <a
+                          key={item.title}
+                          href={item.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setHeroSearch('')}
+                          className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-[#F2F8F4] transition-colors"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-slate-900 truncate">
+                              {item.title}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">{item.subtitle}</div>
+                          </div>
+                          <span className="text-[10px] font-mono font-semibold text-[#115E3B] bg-[#F2F8F4] px-2 py-0.5 rounded shrink-0">
+                            {item.badge}
+                          </span>
+                        </a>
+                      ) : (
+                        <button
+                          key={item.title}
+                          type="button"
+                          onClick={() => {
+                            setHeroSearch('');
+                            scrollToSection(item.href.replace('#', ''));
+                          }}
+                          className="w-full text-left flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-[#F2F8F4] transition-colors cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-slate-900 truncate">
+                              {item.title}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">{item.subtitle}</div>
+                          </div>
+                          <span className="text-[10px] font-mono font-semibold text-[#0B1F3A] bg-slate-100 px-2 py-0.5 rounded shrink-0">
+                            {item.badge}
+                          </span>
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3.5">
                 <button
                   type="button"
-                  onClick={() => onNavigate(user ? '/dashboard/upload' : '/register')}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#115E3B] rounded-lg hover:bg-[#0D4A2E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  onClick={() => onNavigate(user ? '/dashboard/taxonomy' : '/register')}
+                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-[#0B1F3A] to-[#115E3B] rounded-xl hover:opacity-95 transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>Start Analysis</span>
+                  <span>Explore Biodiversity</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <a
-                  href="#features"
-                  className="inline-flex items-center px-6 py-3 text-sm font-semibold text-[#115E3B] bg-white border border-[#115E3B]/30 rounded-lg hover:bg-[#F2F7F4] transition-colors whitespace-nowrap shrink-0"
+                  href="#govt-data"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToSection('govt-data');
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-[#0B1F3A] bg-white border border-slate-300 rounded-xl hover:border-[#115E3B]/50 hover:bg-[#F2F7F4] transition-colors whitespace-nowrap shrink-0"
                 >
-                  Explore Platform
+                  <Globe2 className="w-4 h-4 text-[#115E3B]" />
+                  <span>Explore Government Data</span>
                 </a>
               </div>
             </div>
 
             <div className="lg:col-span-6">
-              <div className="h-full min-h-[280px] rounded-xl overflow-hidden border border-slate-200 bg-[#F2F6F4]">
+              <div className="h-full min-h-[300px] rounded-2xl overflow-hidden border border-slate-200/90 bg-[#F2F6F4] shadow-lg">
                 <ResilientImage
                   src="/src/assets/images/hero_edna_ecosystem_1795615832943.jpg"
                   alt="Cross-section of aquatic and terrestrial ecosystems illustrating environmental DNA sampling"
@@ -369,30 +593,42 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             </div>
           </div>
 
-          {/* Full-width 4-column scientific capability strip below hero */}
+          {/* Animated Real Platform Capabilities & Repository Strip */}
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-8 border-t border-slate-200/80">
-            <div className="bg-white border border-slate-200 rounded-lg p-4">
-              <div className="text-xs text-slate-500">Supported DNA Markers</div>
-              <div className="mt-1 font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                16S · 18S · COI · ITS
+            <div className="bg-white/95 border border-slate-200 rounded-xl p-4 shadow-xs">
+              <div className="text-xs text-slate-500">Official Govt &amp; Global Portals</div>
+              <div className="mt-1 font-display text-2xl font-bold text-[#0B1F3A]">
+                <AnimatedCounter value={GOVT_EDNA_PORTALS.length} />
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-[#115E3B]">
+                CMLRE · IndOBIS · ZSI · BSI · OBIS
               </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-4">
-              <div className="text-xs text-slate-500">Validated Sequence Inputs</div>
-              <div className="mt-1 font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                FASTA · FASTQ · CSV · TSV
-              </div>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-4">
+            <div className="bg-white/95 border border-slate-200 rounded-xl p-4 shadow-xs">
               <div className="text-xs text-slate-500">Reference Repositories</div>
-              <div className="mt-1 font-mono text-sm font-semibold text-slate-900 tabular-nums">
+              <div className="mt-1 font-display text-2xl font-bold text-[#0B1F3A]">
+                <AnimatedCounter value={refDbCount} />
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-[#115E3B]">
                 NCBI · BOLD · SILVA · UNITE
               </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-4">
-              <div className="text-xs text-slate-500">Ecological Indices</div>
-              <div className="mt-1 font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                Richness · Shannon · Simpson · Pielou
+            <div className="bg-white/95 border border-slate-200 rounded-xl p-4 shadow-xs">
+              <div className="text-xs text-slate-500">Supported DNA Markers</div>
+              <div className="mt-1 font-display text-2xl font-bold text-[#0B1F3A]">
+                <AnimatedCounter value={4} />
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-[#115E3B]">
+                16S · 18S · COI · ITS
+              </div>
+            </div>
+            <div className="bg-white/95 border border-slate-200 rounded-xl p-4 shadow-xs">
+              <div className="text-xs text-slate-500">Validated Input Formats</div>
+              <div className="mt-1 font-display text-2xl font-bold text-[#0B1F3A]">
+                <AnimatedCounter value={6} />
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-[#115E3B]">
+                FASTA · FA · FASTQ · FQ · CSV · TSV
               </div>
             </div>
           </div>
@@ -402,10 +638,12 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       {/* Features Section */}
       <section id="features" className="scroll-mt-16 py-16 lg:py-24 bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end mb-12">
+          <Reveal className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end mb-12">
             <div className="lg:col-span-7">
-              <p className="text-xs font-medium text-[#115E3B] mb-2">Platform Capabilities</p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#0D9488] mb-2">
+                Platform Capabilities
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#0B1F3A] tracking-tight">
                 End-to-end eDNA workflow built for empirical transparency
               </h2>
             </div>
@@ -415,37 +653,40 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 separates simulated demonstration datasets from real laboratory uploads.
               </p>
             </div>
-          </div>
+          </Reveal>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            <div className="lg:col-span-5 rounded-xl overflow-hidden border border-slate-200 bg-[#F2F6F4]">
+            <Reveal className="lg:col-span-5 rounded-2xl overflow-hidden border border-slate-200 bg-[#F2F6F4] shadow-sm">
               <ResilientImage
                 src="/src/assets/images/feature_sequencing_lab_1795615834286.jpg"
                 alt="Genomic sequencing cartridges and micropipettes in environmental biology laboratory"
                 fallbackTitle="Genomic Sequencing Laboratory"
                 className="w-full h-full object-cover min-h-[260px]"
               />
-            </div>
+            </Reveal>
 
             <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {FEATURES.map((feat) => {
+              {FEATURES.map((feat, idx) => {
                 const Icon = feat.icon;
                 return (
-                  <div
+                  <Reveal
                     key={feat.title}
-                    className="bg-[#F8FAF9] border border-slate-200 rounded-xl p-5 flex flex-col justify-between"
+                    delay={idx * 0.04}
+                    className="bg-[#F8FAF9] border border-slate-200 rounded-xl p-5 flex flex-col justify-between hover:border-[#115E3B]/40 hover:shadow-sm transition-all"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-3">
-                        <Icon className="w-5 h-5 text-[#115E3B]" />
-                        <span className="text-xs font-mono text-slate-500">{feat.meta}</span>
+                        <span className="w-9 h-9 rounded-lg bg-white border border-slate-200 inline-flex items-center justify-center text-[#115E3B]">
+                          <Icon className="w-4 h-4" />
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-500">{feat.meta}</span>
                       </div>
-                      <h3 className="font-display text-base font-semibold text-slate-900 mb-1.5">
+                      <h3 className="font-display text-base font-semibold text-[#0B1F3A] mb-1.5">
                         {feat.title}
                       </h3>
                       <p className="text-sm text-slate-600 leading-relaxed">{feat.description}</p>
                     </div>
-                  </div>
+                  </Reveal>
                 );
               })}
             </div>
@@ -456,27 +697,30 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       {/* How It Works Section */}
       <section id="how-it-works" className="scroll-mt-16 py-16 lg:py-24 bg-[#F7FAF8] border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mb-12">
-            <p className="text-xs font-medium text-[#115E3B] mb-2">Scientific Pipeline</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
+          <Reveal className="max-w-2xl mb-12">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#0D9488] mb-2">
+              Scientific Pipeline
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#0B1F3A] tracking-tight">
               How eDNA Explorer processes environmental sequence data
             </h2>
-          </div>
+          </Reveal>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {WORKFLOW_STEPS.map((item) => (
-              <div
+            {WORKFLOW_STEPS.map((item, idx) => (
+              <Reveal
                 key={item.step}
-                className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col"
+                delay={idx * 0.04}
+                className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col hover:border-[#115E3B]/40 hover:shadow-sm transition-all"
               >
-                <span className="font-mono text-xs font-semibold text-[#115E3B] mb-3">
-                  {item.step}.
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#EAF4EE] font-mono text-xs font-bold text-[#115E3B] mb-4">
+                  {item.step}
                 </span>
-                <h3 className="font-display text-lg font-semibold text-slate-900 mb-2">
+                <h3 className="font-display text-lg font-semibold text-[#0B1F3A] mb-2">
                   {item.title}
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed">{item.detail}</p>
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -486,17 +730,17 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       <section id="about" className="scroll-mt-16 py-16 lg:py-24 bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-            <div className="lg:col-span-6 flex flex-col justify-center">
-              <p className="text-xs font-medium text-[#115E3B] mb-2">
+            <Reveal className="lg:col-span-6 flex flex-col justify-center">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#0D9488] mb-2">
                 About the Project · Problem Statement 25042
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight mb-5">
+              <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#0B1F3A] tracking-tight mb-5">
                 Non-invasive biodiversity intelligence grounded in scientific rigor
               </h2>
               <p className="text-base text-slate-600 leading-relaxed mb-4">
                 Environmental DNA (eDNA) enables ecologists, conservation agencies, and biology
-                students to detect aquatic, soil, sediment, and airborne organisms from trace genetic
-                material without disturbing habitats.
+                researchers to detect aquatic, soil, sediment, and airborne organisms from trace
+                genetic material without disturbing habitats.
               </p>
               <p className="text-base text-slate-600 leading-relaxed mb-6">
                 eDNA Explorer pairs validated sequence quality control and marker-specific database
@@ -507,7 +751,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 <div className="flex items-start gap-2.5">
                   <ShieldCheck className="w-5 h-5 text-[#115E3B] shrink-0 mt-0.5" />
                   <div>
-                    <div className="text-sm font-semibold text-slate-900">
+                    <div className="text-sm font-semibold text-[#0B1F3A]">
                       Isolated Researcher Data
                     </div>
                     <div className="text-xs text-slate-600">
@@ -518,7 +762,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 <div className="flex items-start gap-2.5">
                   <Database className="w-5 h-5 text-[#115E3B] shrink-0 mt-0.5" />
                   <div>
-                    <div className="text-sm font-semibold text-slate-900">
+                    <div className="text-sm font-semibold text-[#0B1F3A]">
                       Honest Uncertainty Handling
                     </div>
                     <div className="text-xs text-slate-600">
@@ -527,10 +771,10 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                   </div>
                 </div>
               </div>
-            </div>
+            </Reveal>
 
-            <div className="lg:col-span-6">
-              <div className="h-full min-h-[280px] rounded-xl overflow-hidden border border-slate-200 bg-[#F2F6F4]">
+            <Reveal className="lg:col-span-6">
+              <div className="h-full min-h-[280px] rounded-2xl overflow-hidden border border-slate-200 bg-[#F2F6F4] shadow-sm">
                 <ResilientImage
                   src="/src/assets/images/about_field_sampling_1795615833613.jpg"
                   alt="Environmental biologist collecting river water eDNA filtration sample in forest watershed"
@@ -538,7 +782,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                   className="w-full h-full object-cover"
                 />
               </div>
-            </div>
+            </Reveal>
           </div>
         </div>
       </section>
@@ -546,68 +790,120 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       {/* Government & Public eDNA Data Portals */}
       <section id="govt-data" className="scroll-mt-16 py-16 lg:py-24 bg-[#F7FAF8] border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mb-12">
-            <p className="text-xs font-medium text-[#115E3B] mb-2">
-              Official Repositories &amp; Open Government Data
-            </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight mb-3">
-              Government &amp; Public eDNA Biodiversity Portals
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              Verified national and intergovernmental portals supporting Indian marine and terrestrial
-              biodiversity inventories, Darwin Core eDNA standards, and open reference datasets.
-            </p>
-          </div>
+          <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#0D9488] mb-2">
+                Official Repositories &amp; Open Government Data
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#0B1F3A] tracking-tight mb-3">
+                Government &amp; Public eDNA Biodiversity Portals
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                Verified national and intergovernmental portals supporting Indian marine and
+                terrestrial biodiversity inventories, Darwin Core eDNA standards, and open
+                reference datasets.
+              </p>
+            </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {GOVT_EDNA_PORTALS.map((portal) => (
-              <a
-                key={portal.name}
-                href={portal.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between hover:border-[#115E3B]/50 transition-colors"
+            <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={portalQuery}
+                  onChange={(e) => setPortalQuery(e.target.value)}
+                  aria-label="Filter government eDNA portals"
+                  placeholder="Filter portals..."
+                  className="w-full sm:w-56 pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/25 focus:border-[#115E3B]"
+                />
+              </div>
+            </div>
+          </Reveal>
+
+          {/* Category Filter Pills */}
+          <div className="flex flex-wrap items-center gap-2 mb-6">
+            {(
+              [
+                { id: 'ALL', label: 'All Official Portals' },
+                { id: 'INDIA', label: 'India · MoEFCC & CMLRE' },
+                { id: 'GLOBAL', label: 'Global · OBIS & GBIF' },
+                { id: 'US_FEDERAL', label: 'US Federal · NOAA & USGS' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setPortalFilter(tab.id)}
+                className={`px-3.5 py-1.5 text-xs font-medium rounded-full border transition-colors cursor-pointer ${
+                  portalFilter === tab.id
+                    ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-[#115E3B]/50'
+                }`}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[#115E3B] bg-[#F2F8F4] px-2 py-0.5 rounded">
-                      <Globe2 className="w-3 h-3" />
-                      {portal.tag}
-                    </span>
-                    <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#115E3B] shrink-0" />
-                  </div>
-                  <h3 className="font-display text-sm font-bold text-slate-900 group-hover:text-[#115E3B] mb-1">
-                    {portal.name}
-                  </h3>
-                  <div className="text-[11px] font-medium text-slate-500 mb-2">{portal.agency}</div>
-                  <p className="text-xs text-slate-600 leading-relaxed">{portal.description}</p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-500">
-                  {portal.scope}
-                </div>
-              </a>
+                {tab.label}
+              </button>
             ))}
           </div>
+
+          {filteredPortals.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
+              No government or public eDNA portals match your current filter.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+              {filteredPortals.map((portal) => (
+                <a
+                  key={portal.name}
+                  href={portal.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between hover:border-[#115E3B]/60 hover:shadow-md transition-all"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[#115E3B] bg-[#F2F8F4] px-2 py-0.5 rounded">
+                        <Globe2 className="w-3 h-3" />
+                        {portal.tag}
+                      </span>
+                      <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#115E3B] shrink-0" />
+                    </div>
+                    <h3 className="font-display text-sm font-bold text-[#0B1F3A] group-hover:text-[#115E3B] mb-1">
+                      {portal.name}
+                    </h3>
+                    <div className="text-[11px] font-medium text-slate-500 mb-2">
+                      {portal.agency}
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">{portal.description}</p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-500">
+                    {portal.scope}
+                  </div>
+                </a>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
       {/* Contact Section */}
       <section id="contact" className="scroll-mt-16 py-16 lg:py-24 bg-white border-b border-slate-200">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-10">
-            <p className="text-xs font-medium text-[#115E3B] mb-2">Research Collaboration</p>
-            <h2 className="font-display text-3xl font-bold text-slate-900 tracking-tight mb-3">
+          <Reveal className="text-center mb-10">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#0D9488] mb-2">
+              Research Collaboration
+            </p>
+            <h2 className="font-display text-3xl font-bold text-[#0B1F3A] tracking-tight mb-3">
               Contact the eDNA Explorer Team
             </h2>
             <p className="text-sm sm:text-base text-slate-600">
               Questions about marker compatibility, institutional onboarding, or biodiversity
               reporting workflows? Send us a message below.
             </p>
-          </div>
+          </Reveal>
 
           <form
             onSubmit={handleContactSubmit}
-            className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-5"
+            className="bg-[#F8FAF9] border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5 shadow-xs"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -621,7 +917,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                   value={contactName}
                   onChange={(e) => setContactName(e.target.value)}
                   placeholder="Dr. Ananya Sharma"
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#115E3B]/20 focus:border-[#115E3B]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#115E3B]/20 focus:border-[#115E3B]"
                 />
               </div>
               <div>
@@ -635,7 +931,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
                   placeholder="researcher@university.edu"
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#115E3B]/20 focus:border-[#115E3B]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#115E3B]/20 focus:border-[#115E3B]"
                 />
               </div>
             </div>
@@ -650,7 +946,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 value={contactInstitution}
                 onChange={(e) => setContactInstitution(e.target.value)}
                 placeholder="Marine Ecology Institute"
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#115E3B]/20 focus:border-[#115E3B]"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#115E3B]/20 focus:border-[#115E3B]"
               />
             </div>
 
@@ -665,7 +961,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 value={contactMessage}
                 onChange={(e) => setContactMessage(e.target.value)}
                 placeholder="Tell us about your eDNA project, markers, or dataset questions..."
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#115E3B]/20 focus:border-[#115E3B]"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#115E3B]/20 focus:border-[#115E3B]"
               />
             </div>
 
@@ -685,7 +981,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             <button
               type="submit"
               disabled={contactStatus === 'submitting'}
-              className="w-full sm:w-auto px-6 py-2.5 text-sm font-semibold text-white bg-[#115E3B] rounded-lg hover:bg-[#0D4A2E] disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full sm:w-auto px-6 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-[#0B1F3A] to-[#115E3B] rounded-lg hover:opacity-95 disabled:opacity-60 transition-opacity cursor-pointer"
             >
               {contactStatus === 'submitting' ? 'Sending...' : 'Send Inquiry'}
             </button>
@@ -693,34 +989,41 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
         </div>
       </section>
 
-      {/* Quiet Footer */}
-      <footer className="bg-white py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div>
-            <div className="font-display text-base font-bold text-[#115E3B]">eDNA Explorer</div>
-            <p className="text-xs text-slate-500 mt-1">
-              Identifying Taxonomy and Assessing Biodiversity from eDNA Datasets · Problem Statement
-              25042
+      {/* Deep-Navy Scientific Footer */}
+      <footer className="bg-[#0B1F3A] text-slate-300 py-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+          <div className="md:col-span-5">
+            <div className="inline-flex items-center gap-2 font-display text-base font-bold text-white">
+              <Dna className="w-4 h-4 text-[#34D399]" />
+              <span>eDNA Explorer</span>
+            </div>
+            <p className="text-xs text-slate-400 mt-2 leading-relaxed max-w-sm">
+              Identifying Taxonomy and Assessing Biodiversity from Environmental DNA Datasets ·
+              Problem Statement 25042.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-6 text-xs text-slate-600">
-            <a href="#about" className="hover:text-[#115E3B]">
+          <div className="md:col-span-7 flex flex-wrap items-center md:justify-end gap-6 text-xs text-slate-300">
+            <a href="#about" className="hover:text-white transition-colors">
               About
             </a>
-            <a href="#features" className="hover:text-[#115E3B]">
+            <a href="#features" className="hover:text-white transition-colors">
               Features
             </a>
-            <a href="#how-it-works" className="hover:text-[#115E3B]">
+            <a href="#how-it-works" className="hover:text-white transition-colors">
               Methodology
+            </a>
+            <a href="#govt-data" className="hover:text-white transition-colors">
+              Govt Data
             </a>
             <button
               type="button"
               onClick={() => onNavigate('/login')}
-              className="hover:text-[#115E3B] cursor-pointer"
+              className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
             >
-              Researcher Login
+              <BookOpen className="w-3.5 h-3.5 text-[#34D399]" />
+              <span>Researcher Login</span>
             </button>
-            <span className="text-slate-400">
+            <span className="text-slate-500">
               © {new Date().getFullYear()} eDNA Explorer
             </span>
           </div>
