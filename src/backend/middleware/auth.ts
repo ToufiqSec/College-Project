@@ -154,10 +154,16 @@ export const requireAuth = async (
     return res.status(401).json({ error: 'Authentication token is empty.' });
   }
 
+  let decoded: VerifiedAuthUser;
   try {
-    const decoded = await verifySupabaseToken(token);
+    decoded = await verifySupabaseToken(token);
     req.user = decoded;
+  } catch (err) {
+    console.error('Supabase token verification error:', err);
+    return res.status(401).json({ error: 'Invalid or expired authentication session.' });
+  }
 
+  try {
     const profile = await syncOrFetchProfile(decoded);
     if (profile.status === 'suspended') {
       return res.status(403).json({
@@ -168,8 +174,8 @@ export const requireAuth = async (
     req.profile = profile;
     next();
   } catch (err) {
-    console.error('Supabase token verification error:', err);
-    return res.status(401).json({ error: 'Invalid or expired authentication session.' });
+    console.error('Profile sync/database error:', err);
+    return res.status(500).json({ error: 'Database connection error while loading researcher profile.' });
   }
 };
 
