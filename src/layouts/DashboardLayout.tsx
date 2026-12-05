@@ -16,7 +16,10 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 
 export type DashboardSection =
   | 'overview'
@@ -60,6 +63,7 @@ export function DashboardLayout({
   children,
 }: DashboardLayoutProps) {
   const { user, profile, logout, resendVerification, refreshProfile } = useAuth();
+  const { preset, compactMode } = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [verificationMsg, setVerificationMsg] = useState<string | null>(null);
 
@@ -114,9 +118,10 @@ export function DashboardLayout({
                 setDrawerOpen(false);
                 onNavigate(item.path);
               }}
+              style={isActive ? { backgroundColor: preset.primary } : undefined}
               className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors text-left cursor-pointer ${
                 isActive
-                  ? 'bg-[#115E3B] text-white shadow-xs'
+                  ? 'text-white shadow-xs'
                   : 'text-slate-300 hover:bg-white/10 hover:text-white'
               }`}
             >
@@ -201,11 +206,13 @@ export function DashboardLayout({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <ThemeSwitcher showDensity />
             <button
               type="button"
               onClick={() => onNavigate('/dashboard/upload')}
-              className="px-3.5 py-2 text-xs font-semibold text-white bg-[#115E3B] rounded-lg hover:bg-[#0D4A2E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              style={{ backgroundColor: preset.primary }}
+              className="px-3.5 py-2 text-xs font-semibold text-white rounded-lg hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               Upload Dataset
             </button>
@@ -238,8 +245,18 @@ export function DashboardLayout({
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          {children}
+        <main className={`flex-1 max-w-7xl w-full mx-auto ${compactMode ? 'p-3 sm:p-4' : 'p-4 sm:p-6 lg:p-8'}`}>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeSection}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+            >
+              {children}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
     </div>

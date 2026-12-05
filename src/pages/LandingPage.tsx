@@ -22,7 +22,9 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { AnimatedCounter, Reveal } from '../components/MotionPrimitives';
 import { ResilientImage } from '../components/ResilientImage';
+import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { GOVT_EDNA_PORTALS } from '../data/govtEdnaPortals';
 import { apiRequest } from '../services/apiClient';
 
@@ -145,6 +147,7 @@ type PortalCategory = 'ALL' | 'INDIA' | 'GLOBAL' | 'US_FEDERAL';
 
 export function LandingPage({ onNavigate }: LandingPageProps) {
   const { user } = useAuth();
+  const { preset } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [exploreDropdownOpen, setExploreDropdownOpen] = useState(false);
 
@@ -379,13 +382,17 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             )}
           </nav>
 
-          {/* Primary CTA */}
-          <div className="hidden md:flex items-center shrink-0">
+          {/* Primary CTA & Theme Customizer */}
+          <div className="hidden md:flex items-center gap-2.5 shrink-0">
+            <ThemeSwitcher />
             {user ? (
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard')}
-                className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-[#0B1F3A] to-[#115E3B] rounded-lg hover:opacity-95 transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+                style={{
+                  background: `linear-gradient(135deg, #0B1F3A, ${preset.primary})`,
+                }}
+                className="px-4 py-2 text-sm font-semibold text-white rounded-lg hover:opacity-95 transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
               >
                 Open Dashboard
               </button>
@@ -393,7 +400,10 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/register')}
-                className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-[#0B1F3A] to-[#115E3B] rounded-lg hover:opacity-95 transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+                style={{
+                  background: `linear-gradient(135deg, #0B1F3A, ${preset.primary})`,
+                }}
+                className="px-4 py-2 text-sm font-semibold text-white rounded-lg hover:opacity-95 transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
               >
                 Create Account
               </button>
@@ -478,6 +488,20 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#EEF6F2] via-[#F8FBFA] to-white border-b border-slate-200 sci-grid-bg">
+        <motion.div
+          aria-hidden="true"
+          animate={{ scale: [1, 1.08, 1], opacity: [0.35, 0.5, 0.35] }}
+          transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full blur-3xl"
+          style={{ background: `radial-gradient(circle, ${preset.secondary}33, transparent 70%)` }}
+        />
+        <motion.div
+          aria-hidden="true"
+          animate={{ scale: [1, 1.06, 1], opacity: [0.25, 0.4, 0.25] }}
+          transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full blur-3xl"
+          style={{ background: `radial-gradient(circle, ${preset.primary}29, transparent 70%)` }}
+        />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-6 flex flex-col justify-center">
@@ -595,7 +619,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
           {/* Animated Real Platform Capabilities & Repository Strip */}
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-8 border-t border-slate-200/80">
-            <div className="bg-white/95 border border-slate-200 rounded-xl p-4 shadow-xs">
+            <div className="bg-white/95 border border-slate-200 border-t-4 border-t-[#115E3B] rounded-xl p-4 shadow-xs hover:shadow-md transition-shadow">
               <div className="text-xs text-slate-500">Official Govt &amp; Global Portals</div>
               <div className="mt-1 font-display text-2xl font-bold text-[#0B1F3A]">
                 <AnimatedCounter value={GOVT_EDNA_PORTALS.length} />
@@ -604,30 +628,30 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 CMLRE · IndOBIS · ZSI · BSI · OBIS
               </div>
             </div>
-            <div className="bg-white/95 border border-slate-200 rounded-xl p-4 shadow-xs">
+            <div className="bg-white/95 border border-slate-200 border-t-4 border-t-[#0D9488] rounded-xl p-4 shadow-xs hover:shadow-md transition-shadow">
               <div className="text-xs text-slate-500">Reference Repositories</div>
               <div className="mt-1 font-display text-2xl font-bold text-[#0B1F3A]">
                 <AnimatedCounter value={refDbCount} />
               </div>
-              <div className="mt-0.5 font-mono text-[11px] text-[#115E3B]">
+              <div className="mt-0.5 font-mono text-[11px] text-[#0D9488]">
                 NCBI · BOLD · SILVA · UNITE
               </div>
             </div>
-            <div className="bg-white/95 border border-slate-200 rounded-xl p-4 shadow-xs">
+            <div className="bg-white/95 border border-slate-200 border-t-4 border-t-[#3730A3] rounded-xl p-4 shadow-xs hover:shadow-md transition-shadow">
               <div className="text-xs text-slate-500">Supported DNA Markers</div>
               <div className="mt-1 font-display text-2xl font-bold text-[#0B1F3A]">
                 <AnimatedCounter value={4} />
               </div>
-              <div className="mt-0.5 font-mono text-[11px] text-[#115E3B]">
+              <div className="mt-0.5 font-mono text-[11px] text-[#3730A3]">
                 16S · 18S · COI · ITS
               </div>
             </div>
-            <div className="bg-white/95 border border-slate-200 rounded-xl p-4 shadow-xs">
+            <div className="bg-white/95 border border-slate-200 border-t-4 border-t-[#0369A1] rounded-xl p-4 shadow-xs hover:shadow-md transition-shadow">
               <div className="text-xs text-slate-500">Validated Input Formats</div>
               <div className="mt-1 font-display text-2xl font-bold text-[#0B1F3A]">
                 <AnimatedCounter value={6} />
               </div>
-              <div className="mt-0.5 font-mono text-[11px] text-[#115E3B]">
+              <div className="mt-0.5 font-mono text-[11px] text-[#0369A1]">
                 FASTA · FA · FASTQ · FQ · CSV · TSV
               </div>
             </div>

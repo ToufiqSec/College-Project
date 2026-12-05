@@ -7,6 +7,7 @@ import React, { useEffect } from 'react';
 import { MotionConfig } from 'motion/react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { ThemeProvider } from './contexts/ThemeContext';
 import { useNavigation } from './hooks/useNavigation';
 import { DashboardLayout, DashboardSection } from './layouts/DashboardLayout';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
@@ -103,9 +104,11 @@ export default function App() {
   return (
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
-        <AuthProvider>
-          <AppRouter />
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <AppRouter />
+          </AuthProvider>
+        </ThemeProvider>
       </MotionConfig>
     </ErrorBoundary>
   );

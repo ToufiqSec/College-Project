@@ -284,10 +284,16 @@ export function VisualisationsView({ onNavigate }: VisualisationsViewProps) {
           <p className="text-xs text-slate-500 mb-4">Relative sequence read counts per taxon</p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={speciesDist} layout="vertical" margin={{ left: 30 }}>
+              <BarChart data={speciesDist} layout="vertical" margin={{ left: 8, right: 16 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                 <XAxis type="number" tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={130} tick={{ fontSize: 11 }} />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={150}
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(v: string) => (v.length > 20 ? `${v.slice(0, 18)}…` : v)}
+                />
                 <Tooltip />
                 <Bar dataKey="reads" name="Sequence Reads" fill="#115E3B" radius={[0, 4, 4, 0]} />
               </BarChart>

@@ -116,9 +116,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let initialHandled = false;
 
     supabase.auth.getSession().then(async ({ data }) => {
       if (!active) return;
+      initialHandled = true;
       const mapped = toAuthUser(data.session?.user ?? null);
       setUser(mapped);
       if (data.session?.access_token) {
@@ -129,8 +131,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (active) setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!active) return;
+      if (event === 'INITIAL_SESSION' && initialHandled) return;
       const mapped = toAuthUser(session?.user ?? null);
       setUser(mapped);
       if (session?.access_token) {
