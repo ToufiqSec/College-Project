@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { DnaBackgroundAnimation } from '../components/DnaBackgroundAnimation';
 import { AnimatedCounter, Reveal } from '../components/MotionPrimitives';
 import { ResilientImage } from '../components/ResilientImage';
 import { ThemeSwitcher } from '../components/ThemeSwitcher';
@@ -488,6 +489,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#EEF6F2] via-[#F8FBFA] to-white border-b border-slate-200 sci-grid-bg">
+        <DnaBackgroundAnimation />
         <motion.div
           aria-hidden="true"
           animate={{ scale: [1, 1.08, 1], opacity: [0.35, 0.5, 0.35] }}
@@ -502,10 +504,10 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
           className="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full blur-3xl"
           style={{ background: `radial-gradient(circle, ${preset.primary}29, transparent 70%)` }}
         />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-6 flex flex-col justify-center">
-              <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-white border border-[#115E3B]/20 text-xs font-medium text-[#115E3B] shadow-xs mb-4">
+              <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-white/95 border border-[#115E3B]/20 text-xs font-medium text-[#115E3B] shadow-xs mb-4">
                 <Sparkles className="w-3.5 h-3.5 text-[#0D9488]" />
                 <span>Environmental Genomics · Taxonomy · Biodiversity Analytics</span>
               </div>
@@ -513,7 +515,15 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 className="font-display font-bold text-[#0B1F3A] tracking-tight leading-[1.08] mb-5"
                 style={{ fontSize: 'clamp(2.25rem, 4vw, 3.5rem)', textWrap: 'balance' }}
               >
-                Discover Biodiversity Through Environmental DNA
+                Discover Biodiversity Through{' '}
+                <span
+                  className="bg-clip-text text-transparent"
+                  style={{
+                    backgroundImage: `linear-gradient(120deg, ${preset.primary}, ${preset.secondary})`,
+                  }}
+                >
+                  Environmental DNA
+                </span>
               </h1>
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mb-6">
                 Transform environmental DNA datasets into verifiable biodiversity insights using
