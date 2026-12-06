@@ -12,7 +12,7 @@ export function DnaBackgroundAnimation() {
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden select-none"
     >
-      {/* Rotating / drifting DNA double-helix SVG */}
+      {/* Animated DNA double-helix SVG */}
       <svg
         viewBox="0 0 1200 520"
         fill="none"
@@ -35,24 +35,23 @@ export function DnaBackgroundAnimation() {
           const phase = i * 0.55;
           const yTop = 260 + Math.sin(phase) * 125;
           const yBot = 260 - Math.sin(phase) * 125;
-          const yTopAlt = 260 + Math.sin(phase + Math.PI) * 125;
-          const yBotAlt = 260 - Math.sin(phase + Math.PI) * 125;
 
           return (
             <motion.g
               key={i}
+              initial={{ y: 0, opacity: 0.7 }}
               animate={{
-                y: [0, -10, 0, 10, 0],
+                y: [-12, 12, -12],
+                opacity: [0.55, 0.95, 0.55],
               }}
               transition={{
                 duration: 6.5,
                 repeat: Infinity,
                 ease: 'easeInOut',
-                delay: i * 0.18,
+                delay: i * 0.22,
               }}
             >
-              {/* Base-pair rung */}
-              <motion.line
+              <line
                 x1={x}
                 x2={x}
                 y1={yTop}
@@ -60,52 +59,9 @@ export function DnaBackgroundAnimation() {
                 stroke={i % 2 === 0 ? preset.primary : preset.secondary}
                 strokeWidth="2"
                 strokeDasharray="4 4"
-                animate={{
-                  y1: [yTop, yTopAlt, yTop],
-                  y2: [yBot, yBotAlt, yBot],
-                  opacity: [0.35, 0.75, 0.35],
-                }}
-                transition={{
-                  duration: 7,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                  delay: i * 0.15,
-                }}
               />
-              {/* Strand A node */}
-              <motion.circle
-                cx={x}
-                cy={yTop}
-                r="6.5"
-                fill="url(#dnaStrandA)"
-                animate={{
-                  cy: [yTop, yTopAlt, yTop],
-                  r: [6.5, 4.5, 6.5],
-                }}
-                transition={{
-                  duration: 7,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                  delay: i * 0.15,
-                }}
-              />
-              {/* Strand B node */}
-              <motion.circle
-                cx={x}
-                cy={yBot}
-                r="6.5"
-                fill="url(#dnaStrandB)"
-                animate={{
-                  cy: [yBot, yBotAlt, yBot],
-                  r: [4.5, 6.5, 4.5],
-                }}
-                transition={{
-                  duration: 7,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                  delay: i * 0.15,
-                }}
-              />
+              <circle cx={x} cy={yTop} r={6} fill="url(#dnaStrandA)" />
+              <circle cx={x} cy={yBot} r={6} fill="url(#dnaStrandB)" />
             </motion.g>
           );
         })}
@@ -124,6 +80,7 @@ export function DnaBackgroundAnimation() {
           key={nt.label}
           className="absolute font-mono text-xs font-bold tracking-widest opacity-20"
           style={{ left: nt.left, top: nt.top, color: preset.primary }}
+          initial={{ y: 0, opacity: 0.2 }}
           animate={{ y: [-6, 8, -6], opacity: [0.15, 0.32, 0.15] }}
           transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut', delay: nt.delay }}
         >
