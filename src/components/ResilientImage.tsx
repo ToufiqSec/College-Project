@@ -6,6 +6,7 @@ interface ResilientImageProps {
   alt: string;
   className?: string;
   fallbackTitle?: string;
+  loading?: 'eager' | 'lazy';
 }
 
 export function ResilientImage({
@@ -13,6 +14,7 @@ export function ResilientImage({
   alt,
   className = '',
   fallbackTitle = 'Environmental DNA Research Visual',
+  loading = 'eager',
 }: ResilientImageProps) {
   const [failed, setFailed] = useState(false);
 
@@ -37,6 +39,7 @@ export function ResilientImage({
     <img
       src={src}
       alt={alt}
+      loading={loading}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}

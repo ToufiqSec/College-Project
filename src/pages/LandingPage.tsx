@@ -146,6 +146,68 @@ const MARKER_QUICK_INFO = [
 ];
 
 type PortalCategory = 'ALL' | 'INDIA' | 'GLOBAL' | 'US_FEDERAL';
+type UpdateCategory = 'Government' | 'Global' | 'Endangered Species' | 'Research';
+
+const REFERENCE_UPDATES: Array<{
+  category: UpdateCategory;
+  title: string;
+  source: string;
+  dateLabel: string;
+  summary: string;
+  url: string;
+  isLiveConnected: boolean;
+}> = [
+  {
+    category: 'Government',
+    title: 'CMLRE & IndOBIS Marine Biodiversity Repository',
+    source: 'Ministry of Earth Sciences, Govt. of India',
+    dateLabel: 'Official Portal Reference',
+    summary:
+      'National marine living resource surveys and Indian Ocean species occurrence datasets. Live government feed API is not connected; follow the official portal for current releases.',
+    url: 'https://www.cmlre.gov.in/',
+    isLiveConnected: false,
+  },
+  {
+    category: 'Government',
+    title: 'Zoological & Botanical Surveys of India (ZSI / BSI)',
+    source: 'MoEFCC, Govt. of India',
+    dateLabel: 'Official Portal Reference',
+    summary:
+      'National faunal and floral taxonomic inventories, DNA barcoding reference collections, and regional biodiversity documentation.',
+    url: 'https://zsi.gov.in/',
+    isLiveConnected: false,
+  },
+  {
+    category: 'Global',
+    title: 'OBIS & GBIF Darwin Core eDNA Standards',
+    source: 'UNESCO-IOC OBIS · GBIF',
+    dateLabel: 'Official Portal Reference',
+    summary:
+      'Open-access global biodiversity networks supporting DNA-derived occurrence standards and marine/terrestrial metabarcoding datasets.',
+    url: 'https://www.obis.org/',
+    isLiveConnected: false,
+  },
+  {
+    category: 'Endangered Species',
+    title: 'Conservation Status Verification (IUCN Red List & ZSI)',
+    source: 'IUCN Red List · ZSI India',
+    dateLabel: 'Live Status API Not Connected',
+    summary:
+      'Species conservation categories (CR, EN, VU) must always be verified directly against authoritative IUCN Red List or ZSI records. No automated species-status claims are generated locally.',
+    url: 'https://www.iucnredlist.org/',
+    isLiveConnected: false,
+  },
+  {
+    category: 'Research',
+    title: 'Marker-Compatible Reference Alignments (NCBI, BOLD, SILVA, UNITE)',
+    source: 'eDNA Explorer Pipeline',
+    dateLabel: 'Active Platform Integration',
+    summary:
+      'Live NCBI BLAST (blastn) probing is active inside the Researcher Workspace alongside COI (BOLD), 16S/18S (SILVA), and ITS (UNITE) marker validation.',
+    url: 'https://blast.ncbi.nlm.nih.gov/Blast.cgi',
+    isLiveConnected: true,
+  },
+];
 
 export function LandingPage({ onNavigate }: LandingPageProps) {
   const { user } = useAuth();
@@ -156,6 +218,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
   const [heroSearch, setHeroSearch] = useState('');
   const [portalFilter, setPortalFilter] = useState<PortalCategory>('ALL');
   const [portalQuery, setPortalQuery] = useState('');
+  const [updateTab, setUpdateTab] = useState<UpdateCategory>('Government');
   const [refDbCount, setRefDbCount] = useState<number>(5);
 
   const [contactName, setContactName] = useState('');
@@ -706,6 +769,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 src="/src/assets/images/feature_sequencing_lab_1795615834286.jpg"
                 alt="Genomic sequencing cartridges and micropipettes in environmental biology laboratory"
                 fallbackTitle="Genomic Sequencing Laboratory"
+                loading="lazy"
                 className="w-full h-full object-cover min-h-[260px]"
               />
             </Reveal>
@@ -824,6 +888,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                   src="/src/assets/images/about_field_sampling_1795615833613.jpg"
                   alt="Environmental biologist collecting river water eDNA filtration sample in forest watershed"
                   fallbackTitle="Field eDNA Water Filtration"
+                  loading="lazy"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -932,6 +997,72 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               ))}
             </div>
           )}
+          {/* Categorized Updates & Reference Directory (Government, Global, Endangered Species, Research) */}
+          <div id="updates" className="scroll-mt-16 mt-12 bg-white border border-slate-200 rounded-2xl p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+              <div>
+                <h3 className="font-display text-lg font-bold text-[#0B1F3A]">
+                  Scientific Updates &amp; Source Directory
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Organized by official source category. Unconnected live feeds are clearly labeled.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(['Government', 'Global', 'Endangered Species', 'Research'] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setUpdateTab(cat)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                      updateTab === cat
+                        ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
+                        : 'bg-[#F8FAF9] text-slate-700 border-slate-200 hover:border-[#115E3B]/50'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {REFERENCE_UPDATES.filter((u) => u.category === updateTab).map((item) => (
+                <div
+                  key={item.title}
+                  className="p-4 rounded-xl border border-slate-200 bg-[#F8FAF9] flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <span className="text-[11px] font-mono font-semibold text-[#115E3B]">
+                        {item.source}
+                      </span>
+                      <span
+                        className={`text-[10px] font-mono px-2 py-0.5 rounded ${
+                          item.isLiveConnected
+                            ? 'bg-emerald-100 text-emerald-900'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {item.dateLabel}
+                      </span>
+                    </div>
+                    <h4 className="font-display text-sm font-bold text-[#0B1F3A]">{item.title}</h4>
+                    <p className="text-xs text-slate-600 leading-relaxed mt-1.5">{item.summary}</p>
+                  </div>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#115E3B] hover:underline self-start"
+                  >
+                    <span>Visit Official Source</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 

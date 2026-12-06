@@ -1,6 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { motion } from 'motion/react';
 import { useTheme } from '../contexts/ThemeContext';
+
+const BASE_PAIRS: Array<[string, string]> = [
+  ['A', 'T'],
+  ['G', 'C'],
+  ['T', 'A'],
+  ['C', 'G'],
+];
 
 export function DnaBackgroundAnimation() {
   const { preset } = useTheme();
@@ -42,28 +48,27 @@ export function DnaBackgroundAnimation() {
 
       ctx.clearRect(0, 0, w, h);
 
-      // Position the double helix diagonally across the right/center background
-      const centerX = w < 640 ? w * 0.55 : w * 0.68;
+      const isMobile = w < 640;
+      const centerX = isMobile ? w * 0.55 : w * 0.68;
       const centerY = h * 0.48;
       const helixLen = Math.min(w * 0.9, 860);
-      const amplitude = w < 640 ? 48 : 68;
-      const tilt = -0.28; // Slight scientific diagonal tilt
-      const steps = 120;
-      const rungCount = 20;
+      const amplitude = isMobile ? 44 : 68;
+      const tilt = -0.26;
+      const steps = isMobile ? 64 : 120;
+      const rungCount = isMobile ? 12 : 18;
 
       ctx.save();
       ctx.translate(centerX, centerY);
       ctx.rotate(tilt);
 
       const halfLen = helixLen / 2;
-
-      // Draw back-half base-pair rungs first, then strands, then front-half nodes
       const rungs: Array<{
         x: number;
         y1: number;
         y2: number;
         depth: number;
         idx: number;
+        pair: [string, string];
       }> = [];
 
       for (let i = 0; i < rungCount; i++) {
@@ -73,18 +78,25 @@ export function DnaBackgroundAnimation() {
         const y1 = Math.sin(angle) * amplitude;
         const y2 = Math.sin(angle + Math.PI) * amplitude;
         const depth = Math.cos(angle);
-        rungs.push({ x, y1, y2, depth, idx: i });
+        rungs.push({
+          x,
+          y1,
+          y2,
+          depth,
+          idx: i,
+          pair: BASE_PAIRS[i % BASE_PAIRS.length],
+        });
       }
 
-      // 1. Base-pair rungs
+      // 1. Complementary base-pair rungs (A-T / G-C)
       for (const r of rungs) {
-        const alpha = 0.14 + Math.abs(r.depth) * 0.18;
+        const alpha = 0.14 + Math.abs(r.depth) * 0.16;
         ctx.beginPath();
         ctx.moveTo(r.x, r.y1);
         ctx.lineTo(r.x, r.y2);
         ctx.strokeStyle = r.idx % 2 === 0 ? preset.primary : preset.secondary;
         ctx.globalAlpha = alpha;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 4]);
         ctx.stroke();
       }
@@ -100,8 +112,8 @@ export function DnaBackgroundAnimation() {
         else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = preset.primary;
-      ctx.globalAlpha = 0.28;
-      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.26;
+      ctx.lineWidth = 2.8;
       ctx.stroke();
 
       // 3. Backbone Strand B
@@ -114,26 +126,39 @@ export function DnaBackgroundAnimation() {
         else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = preset.secondary;
-      ctx.globalAlpha = 0.26;
-      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.24;
+      ctx.lineWidth = 2.8;
       ctx.stroke();
 
-      // 4. Nucleotide spheres with 3D depth sizing
+      // 4. Nucleotide nodes & legible complementary A-T / G-C labels on desktop
+      ctx.font = '600 9px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
       for (const r of rungs) {
-        const radiusA = 4.2 + r.depth * 1.8;
-        const radiusB = 4.2 - r.depth * 1.8;
+        const radiusA = 4 + r.depth * 1.6;
+        const radiusB = 4 - r.depth * 1.6;
 
         ctx.beginPath();
         ctx.arc(r.x, r.y1, Math.max(2.2, radiusA), 0, Math.PI * 2);
         ctx.fillStyle = preset.primary;
-        ctx.globalAlpha = r.depth >= 0 ? 0.38 : 0.18;
+        ctx.globalAlpha = r.depth >= 0 ? 0.36 : 0.16;
         ctx.fill();
 
         ctx.beginPath();
         ctx.arc(r.x, r.y2, Math.max(2.2, radiusB), 0, Math.PI * 2);
         ctx.fillStyle = preset.secondary;
-        ctx.globalAlpha = r.depth < 0 ? 0.38 : 0.18;
+        ctx.globalAlpha = r.depth < 0 ? 0.36 : 0.16;
         ctx.fill();
+
+        if (!isMobile && Math.abs(r.y1 - r.y2) > 48 && r.idx % 3 === 0) {
+          ctx.globalAlpha = 0.28;
+          ctx.fillStyle = '#0B1F3A';
+          const offset1 = r.y1 < r.y2 ? -12 : 12;
+          const offset2 = r.y1 < r.y2 ? 12 : -12;
+          ctx.fillText(r.pair[0], r.x, r.y1 + offset1);
+          ctx.fillText(r.pair[1], r.x, r.y2 + offset2);
+        }
       }
 
       ctx.restore();
@@ -142,7 +167,7 @@ export function DnaBackgroundAnimation() {
     const tick = () => {
       drawFrame();
       if (!reducedMotion) {
-        phase += 0.018;
+        phase += 0.015;
         rafId = requestAnimationFrame(tick);
       }
     };
@@ -161,27 +186,6 @@ export function DnaBackgroundAnimation() {
       className="pointer-events-none absolute inset-0 overflow-hidden select-none"
     >
       <canvas ref={canvasRef} className="block w-full h-full" />
-
-      {/* Subtle floating nucleotide letters (A, T, G, C) */}
-      {(
-        [
-          { label: 'A', left: '8%', top: '16%', delay: 0 },
-          { label: 'T', left: '18%', top: '72%', delay: 1.2 },
-          { label: 'G', left: '44%', top: '14%', delay: 0.6 },
-          { label: 'C', left: '52%', top: '76%', delay: 1.8 },
-        ] as const
-      ).map((nt) => (
-        <motion.span
-          key={nt.label}
-          className="absolute font-mono text-xs font-bold tracking-widest opacity-20"
-          style={{ left: nt.left, top: nt.top, color: preset.primary }}
-          initial={{ y: 0, opacity: 0.2 }}
-          animate={{ y: [-6, 8, -6], opacity: [0.15, 0.32, 0.15] }}
-          transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut', delay: nt.delay }}
-        >
-          {nt.label}
-        </motion.span>
-      ))}
     </div>
   );
 }
