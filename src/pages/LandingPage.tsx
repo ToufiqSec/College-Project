@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { DnaBackgroundAnimation } from '../components/DnaBackgroundAnimation';
+import { GlobalEdnaMap } from '../components/GlobalEdnaMap';
 import { AnimatedCounter, Reveal } from '../components/MotionPrimitives';
 import { ResilientImage } from '../components/ResilientImage';
 import { ThemeSwitcher } from '../components/ThemeSwitcher';
@@ -615,11 +616,21 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               </div>
             </div>
 
-            <div className="lg:col-span-6">
-              <div className="h-full min-h-[300px] rounded-2xl overflow-hidden border border-slate-200/90 bg-[#F2F6F4] shadow-lg">
+            <div className="lg:col-span-6 relative">
+              {/* Animated DNA-themed halo behind the hero photo */}
+              <motion.div
+                aria-hidden="true"
+                animate={{ opacity: [0.45, 0.75, 0.45], scale: [0.98, 1.02, 0.98] }}
+                transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
+                className="pointer-events-none absolute -inset-3 rounded-3xl blur-xl"
+                style={{
+                  background: `linear-gradient(135deg, ${preset.primary}44, ${preset.secondary}44)`,
+                }}
+              />
+              <div className="relative h-full min-h-[300px] rounded-2xl overflow-hidden border border-white/80 bg-[#F2F6F4] shadow-xl">
                 <ResilientImage
-                  src="/src/assets/images/hero_edna_ecosystem_1795615832943.jpg"
-                  alt="Cross-section of aquatic and terrestrial ecosystems illustrating environmental DNA sampling"
+                  src="/src/assets/images/hero_edna_ecosystem_v2.jpg"
+                  alt="Clear river and forest ecosystem cross-section showing environmental DNA sampling and glowing DNA strands"
                   fallbackTitle="Environmental DNA Ecosystem Visualization"
                   className="w-full h-full object-cover"
                 />
@@ -853,6 +864,11 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               </div>
             </div>
           </Reveal>
+
+          {/* Interactive Worldwide eDNA Mapping System */}
+          <div className="mb-8">
+            <GlobalEdnaMap />
+          </div>
 
           {/* Category Filter Pills */}
           <div className="flex flex-wrap items-center gap-2 mb-6">

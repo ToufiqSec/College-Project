@@ -643,99 +643,103 @@ apiRouter.post('/datasets/demo', requireAuth, async (req: AuthRequest, res: Resp
     const demo = getDemoSimulatedDatasetContent();
     const parsed = parseAndValidateSequenceFile(Buffer.from(demo.fastaText, 'utf-8'), 'fasta');
 
-    const [datasetRow] = await db
-      .insert(datasets)
-      .values({
-        userId: uid,
-        datasetName: demo.datasetName,
-        fileName: demo.fileName,
-        filePath: 'demo://estuary_coi_sample.fasta',
-        fileFormat: 'fasta',
-        fileSizeBytes: Buffer.byteLength(demo.fastaText, 'utf-8'),
-        sampleId: demo.sampleId,
-        sampleLocation: demo.sampleLocation,
-        sampleType: demo.sampleType,
-        environmentalSource: demo.environmentalSource,
-        collectionDate: demo.collectionDate,
-        dnaMarker: demo.dnaMarker,
-        description: demo.description,
-        uploadStatus: 'Validated',
-        isDemo: true,
-      })
-      .returning();
+    const { datasetRow, jobRow, bioRow } = await db.transaction(async (tx) => {
+      const [insertedDataset] = await tx
+        .insert(datasets)
+        .values({
+          userId: uid,
+          datasetName: demo.datasetName,
+          fileName: demo.fileName,
+          filePath: 'demo://estuary_coi_sample.fasta',
+          fileFormat: 'fasta',
+          fileSizeBytes: Buffer.byteLength(demo.fastaText, 'utf-8'),
+          sampleId: demo.sampleId,
+          sampleLocation: demo.sampleLocation,
+          sampleType: demo.sampleType,
+          environmentalSource: demo.environmentalSource,
+          collectionDate: demo.collectionDate,
+          dnaMarker: demo.dnaMarker,
+          description: demo.description,
+          uploadStatus: 'Validated',
+          isDemo: true,
+        })
+        .returning();
 
-    await db.insert(dnaSequences).values(
-      parsed.sequences.map((seq) => ({
-        datasetId: datasetRow.id,
-        sequenceIdentifier: seq.sequenceIdentifier,
-        sequenceData: seq.sequenceData,
-        sequenceLength: seq.sequenceLength,
-        gcContent: seq.gcContent,
-        qualityMetadata: seq.qualityMetadata,
-      }))
-    );
+      await tx.insert(dnaSequences).values(
+        parsed.sequences.map((seq) => ({
+          datasetId: insertedDataset.id,
+          sequenceIdentifier: seq.sequenceIdentifier,
+          sequenceData: seq.sequenceData,
+          sequenceLength: seq.sequenceLength,
+          gcContent: seq.gcContent,
+          qualityMetadata: seq.qualityMetadata,
+        }))
+      );
 
-    const [jobRow] = await db
-      .insert(analysisJobs)
-      .values({
-        datasetId: datasetRow.id,
-        userId: uid,
-        status: 'Completed',
-        analysisMethod: 'DEMO DATA Simulation (COI Metabarcoding)',
-        referenceDatabase: demo.referenceDatabase,
-        isDemo: true,
-        aiSummary:
-          'DEMO DATA: Simulated COI estuarine metabarcoding summary across 5 sample sequences (4 species-level matches, 1 genus-level uncertain match).',
-        completedAt: new Date(),
-      })
-      .returning();
+      const [insertedJob] = await tx
+        .insert(analysisJobs)
+        .values({
+          datasetId: insertedDataset.id,
+          userId: uid,
+          status: 'Completed',
+          analysisMethod: 'DEMO DATA Simulation (COI Metabarcoding)',
+          referenceDatabase: demo.referenceDatabase,
+          isDemo: true,
+          aiSummary:
+            'DEMO DATA: Simulated COI estuarine metabarcoding summary across 5 sample sequences (4 species-level matches, 1 genus-level uncertain match).',
+          completedAt: new Date(),
+        })
+        .returning();
 
-    await db.insert(taxonomyResults).values(
-      demo.simulatedTaxonomy.map((t) => ({
-        analysisId: jobRow.id,
-        sequenceId: t.sequenceId,
-        organismName: t.organismName,
-        scientificName: t.scientificName,
-        domain: t.domain,
-        kingdom: t.kingdom,
-        phylum: t.phylum,
-        className: t.className,
-        orderName: t.orderName,
-        family: t.family,
-        genus: t.genus,
-        species: t.species,
-        taxonomicRank: t.taxonomicRank,
-        sequenceIdentity: t.sequenceIdentity,
-        queryCoverage: t.queryCoverage,
-        eValue: t.eValue,
-        readCount: t.readCount,
-        confidenceStatus: t.confidenceStatus,
-        referenceDatabase: t.referenceDatabase,
-        referenceAccession: t.referenceAccession,
-        isDemo: true,
-      }))
-    );
+      await tx.insert(taxonomyResults).values(
+        demo.simulatedTaxonomy.map((t) => ({
+          analysisId: insertedJob.id,
+          sequenceId: t.sequenceId,
+          organismName: t.organismName,
+          scientificName: t.scientificName,
+          domain: t.domain,
+          kingdom: t.kingdom,
+          phylum: t.phylum,
+          className: t.className,
+          orderName: t.orderName,
+          family: t.family,
+          genus: t.genus,
+          species: t.species,
+          taxonomicRank: t.taxonomicRank,
+          sequenceIdentity: t.sequenceIdentity,
+          queryCoverage: t.queryCoverage,
+          eValue: t.eValue,
+          readCount: t.readCount,
+          confidenceStatus: t.confidenceStatus,
+          referenceDatabase: t.referenceDatabase,
+          referenceAccession: t.referenceAccession,
+          isDemo: true,
+        }))
+      );
 
-    const bio = calculateBiodiversityIndices(
-      demo.simulatedTaxonomy.map((t) => ({
-        taxonKey: t.scientificName,
-        readCount: t.readCount,
-      }))
-    );
+      const bio = calculateBiodiversityIndices(
+        demo.simulatedTaxonomy.map((t) => ({
+          taxonKey: t.scientificName,
+          readCount: t.readCount,
+        }))
+      );
 
-    const [bioRow] = await db
-      .insert(biodiversityMetrics)
-      .values({
-        analysisId: jobRow.id,
-        sampleId: demo.sampleId,
-        speciesRichness: bio.speciesRichness,
-        shannonIndex: bio.shannonIndex,
-        simpsonIndex: bio.simpsonIndex,
-        pielouEvenness: bio.pielouEvenness,
-        totalSequences: bio.totalSequences,
-        isDemo: true,
-      })
-      .returning();
+      const [insertedBio] = await tx
+        .insert(biodiversityMetrics)
+        .values({
+          analysisId: insertedJob.id,
+          sampleId: demo.sampleId,
+          speciesRichness: bio.speciesRichness,
+          shannonIndex: bio.shannonIndex,
+          simpsonIndex: bio.simpsonIndex,
+          pielouEvenness: bio.pielouEvenness,
+          totalSequences: bio.totalSequences,
+          isDemo: true,
+        })
+        .returning();
+
+      return { datasetRow: insertedDataset, jobRow: insertedJob, bioRow: insertedBio };
+    });
 
     res.status(201).json({
       dataset: datasetRow,
