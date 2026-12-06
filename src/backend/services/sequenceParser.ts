@@ -23,6 +23,7 @@ export interface SequenceParseResult {
 }
 
 const VALID_IUPAC_DNA = /^[ACGTRYSWKMBDHVNUacgtryswkmbdhvnu-]+$/;
+const MAX_SEQUENCES_PER_FILE = 10000;
 
 function computeSequenceStats(seq: string) {
   const clean = seq.replace(/[\s\r\n]/g, '').toUpperCase();
@@ -92,6 +93,11 @@ function parseFasta(text: string): ParsedSequence[] {
   if (sequences.length === 0) {
     throw new Error('No valid FASTA sequences were found in the uploaded file.');
   }
+  if (sequences.length > MAX_SEQUENCES_PER_FILE) {
+    throw new Error(
+      `Dataset contains ${sequences.length} sequences, exceeding the per-file limit of ${MAX_SEQUENCES_PER_FILE}. Split large files into smaller batches.`
+    );
+  }
   return sequences;
 }
 
@@ -140,6 +146,11 @@ function parseFastq(text: string): ParsedSequence[] {
     });
   }
 
+  if (sequences.length > MAX_SEQUENCES_PER_FILE) {
+    throw new Error(
+      `Dataset contains ${sequences.length} sequences, exceeding the per-file limit of ${MAX_SEQUENCES_PER_FILE}. Split large files into smaller batches.`
+    );
+  }
   return sequences;
 }
 
@@ -222,6 +233,11 @@ function parseTabular(text: string, delimiter: ',' | '\t'): ParsedSequence[] {
     });
   }
 
+  if (sequences.length > MAX_SEQUENCES_PER_FILE) {
+    throw new Error(
+      `Dataset contains ${sequences.length} sequences, exceeding the per-file limit of ${MAX_SEQUENCES_PER_FILE}. Split large files into smaller batches.`
+    );
+  }
   return sequences;
 }
 

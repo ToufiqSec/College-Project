@@ -60,7 +60,8 @@ export async function queryNcbiBlastSingleSequence(
   eValue: string;
 } | null> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 9000);
+  const timeoutMs = process.env.VERCEL ? 5500 : 9000;
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const email = process.env.NCBI_CONTACT_EMAIL?.trim() || 'research@edna-explorer.org';

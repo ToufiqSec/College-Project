@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import express, { Response } from 'express';
+import express, { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
@@ -62,8 +62,26 @@ const upload = multer({
 
 const uploadLimiter = createRateLimiter(20, 60_000);
 const aiLimiter = createRateLimiter(15, 60_000);
+const contactLimiter = createRateLimiter(10, 60_000);
+
+const INSERT_BATCH_SIZE = 250;
+
+function chunkArray<T>(items: T[], size = INSERT_BATCH_SIZE): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
 
 export const apiRouter = express.Router();
+
+apiRouter.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 
 apiRouter.use(async (_req, _res, next) => {
   await ensureDefaultConfigSeeded();
@@ -71,9 +89,17 @@ apiRouter.use(async (_req, _res, next) => {
 });
 
 // Public health & configuration
-apiRouter.get('/health', (_req, res) => {
+apiRouter.get('/health', async (_req, res) => {
+  let dbHealthy = false;
+  try {
+    await db.execute(sql`SELECT 1`);
+    dbHealthy = true;
+  } catch {
+    dbHealthy = false;
+  }
   res.json({
     ok: true,
+    db: dbHealthy,
     supabaseMirror: getSupabaseIntegrationStatus().configured,
     timestamp: new Date().toISOString(),
   });
@@ -98,7 +124,7 @@ apiRouter.get('/config/public', async (_req, res) => {
 });
 
 // Public Contact Form
-apiRouter.post('/contact', async (req, res) => {
+apiRouter.post('/contact', contactLimiter, async (req, res) => {
   const { name, email, institution, message } = req.body || {};
   if (
     typeof name !== 'string' ||
@@ -451,45 +477,50 @@ apiRouter.post(
         file.mimetype || 'text/plain'
       );
 
-      const inserted = await db
-        .insert(datasets)
-        .values({
-          userId: req.user!.uid,
-          datasetName: datasetName.trim().slice(0, 160),
-          fileName: path.basename(file.originalname).slice(0, 160),
-          filePath: storedFilename,
-          fileFormat: ext,
-          fileSizeBytes: file.size,
-          sampleId: sampleId.trim().slice(0, 80),
-          sampleLocation: sampleLocation.trim().slice(0, 160),
-          sampleType: sampleType.trim().slice(0, 120),
-          environmentalSource,
-          collectionDate: collectionDate.trim().slice(0, 32),
-          dnaMarker,
-          description: typeof description === 'string' ? description.trim().slice(0, 1000) : null,
-          uploadStatus: 'Validated',
-          isDemo: false,
+      const datasetRow = await db
+        .transaction(async (tx) => {
+          const [insertedRow] = await tx
+            .insert(datasets)
+            .values({
+              userId: req.user!.uid,
+              datasetName: datasetName.trim().slice(0, 160),
+              fileName: path.basename(file.originalname).slice(0, 160),
+              filePath: storedFilename,
+              fileFormat: ext,
+              fileSizeBytes: file.size,
+              sampleId: sampleId.trim().slice(0, 80),
+              sampleLocation: sampleLocation.trim().slice(0, 160),
+              sampleType: sampleType.trim().slice(0, 120),
+              environmentalSource,
+              collectionDate: collectionDate.trim().slice(0, 32),
+              dnaMarker,
+              description:
+                typeof description === 'string' ? description.trim().slice(0, 1000) : null,
+              uploadStatus: 'Validated',
+              isDemo: false,
+            })
+            .returning();
+
+          if (parsed.sequences.length > 0) {
+            const rowsToInsert = parsed.sequences.map((seq) => ({
+              datasetId: insertedRow.id,
+              sequenceIdentifier: seq.sequenceIdentifier,
+              sequenceData: seq.sequenceData,
+              sequenceLength: seq.sequenceLength,
+              gcContent: seq.gcContent,
+              qualityMetadata: seq.qualityMetadata,
+            }));
+            for (const batch of chunkArray(rowsToInsert)) {
+              await tx.insert(dnaSequences).values(batch);
+            }
+          }
+
+          return insertedRow;
         })
-        .returning()
         .catch(async (dbErr) => {
           await fs.unlink(safePath).catch(() => {});
           throw dbErr;
         });
-
-      const datasetRow = inserted[0];
-
-      if (parsed.sequences.length > 0) {
-        await db.insert(dnaSequences).values(
-          parsed.sequences.map((seq) => ({
-            datasetId: datasetRow.id,
-            sequenceIdentifier: seq.sequenceIdentifier,
-            sequenceData: seq.sequenceData,
-            sequenceLength: seq.sequenceLength,
-            gcContent: seq.gcContent,
-            qualityMetadata: seq.qualityMetadata,
-          }))
-        );
-      }
 
       res.status(201).json({
         dataset: {
@@ -538,10 +569,32 @@ apiRouter.get('/datasets/:id/download', requireAuth, async (req: AuthRequest, re
     }
 
     const safePath = resolveSafeUploadPath(ds.filePath);
-    const content = await fs.readFile(safePath);
-    res.setHeader('Content-Disposition', `attachment; filename="${path.basename(ds.fileName)}"`);
-    res.setHeader('Content-Type', 'application/octet-stream');
-    res.send(content);
+    try {
+      const content = await fs.readFile(safePath);
+      res.setHeader('Content-Disposition', `attachment; filename="${path.basename(ds.fileName)}"`);
+      res.setHeader('Content-Type', 'application/octet-stream');
+      return res.send(content);
+    } catch {
+      // Ephemeral serverless storage (/tmp) may be cleared across cold starts; reconstruct from DB
+      const seqs = await db
+        .select()
+        .from(dnaSequences)
+        .where(eq(dnaSequences.datasetId, ds.id));
+
+      if (seqs.length === 0) {
+        return res.status(404).json({ error: 'Dataset file could not be retrieved.' });
+      }
+
+      const fastaFallback = seqs
+        .map((s) => `>${s.sequenceIdentifier}\n${s.sequenceData}`)
+        .join('\n');
+      const downloadName = ds.fileName.endsWith('.fasta') || ds.fileName.endsWith('.fa')
+        ? path.basename(ds.fileName)
+        : `${path.basename(ds.fileName)}.fasta`;
+      res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      return res.send(fastaFallback);
+    }
   } catch (err) {
     console.error('Dataset download error:', err);
     res.status(404).json({ error: 'Dataset file could not be retrieved.' });
@@ -784,8 +837,13 @@ apiRouter.post('/analyses/run', requireAuth, async (req: AuthRequest, res: Respo
     try {
       const taxRowsToInsert: Array<typeof taxonomyResults.$inferInsert> = [];
 
-      // Limit live NCBI BLAST probes to first 3 sequences to respect NCBI rate guidelines
-      const maxLiveProbes = attemptLiveBlast && referenceDatabase.includes('NCBI') ? 3 : 0;
+      // Limit live NCBI BLAST probes to respect NCBI rate guidelines and serverless timeouts
+      const maxLiveProbes =
+        attemptLiveBlast && referenceDatabase.includes('NCBI')
+          ? process.env.VERCEL
+            ? 1
+            : 3
+          : 0;
 
       for (let i = 0; i < sequences.length; i++) {
         const seq = sequences[i];
@@ -843,7 +901,11 @@ apiRouter.post('/analyses/run', requireAuth, async (req: AuthRequest, res: Respo
         });
       }
 
-      await db.insert(taxonomyResults).values(taxRowsToInsert);
+      await db.transaction(async (tx) => {
+        for (const batch of chunkArray(taxRowsToInsert)) {
+          await tx.insert(taxonomyResults).values(batch);
+        }
+      });
 
       const bio = calculateBiodiversityIndices(
         taxRowsToInsert.map((r) => ({
@@ -1599,4 +1661,23 @@ apiRouter.get('/admin/audit-logs', requireAuth, requireAdmin, async (_req: AuthR
     console.error('Admin audit logs error:', err);
     res.status(500).json({ error: 'Failed to load audit logs.' });
   }
+});
+
+// Global API error handler (ensures Multer, JSON syntax, and unexpected errors always return JSON)
+apiRouter.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({
+        error: 'Uploaded file exceeds the 30 MB server ceiling.',
+      });
+    }
+    return res.status(400).json({ error: `Upload error: ${err.message}` });
+  }
+
+  if (err instanceof SyntaxError && 'body' in err) {
+    return res.status(400).json({ error: 'Malformed JSON request body.' });
+  }
+
+  console.error('Unhandled API error:', err);
+  return res.status(500).json({ error: 'An unexpected server error occurred.' });
 });
